@@ -406,29 +406,37 @@ export const IramLightingPlanSvg: React.FC<IramLightingPlanSvgProps> = ({
             })}
 
             {/* Marcas cortas de replanteo y Luminarias Normalizadas IRAM 2010 */}
-            {rLums.map((lum) => {
-              const cx = toX(lum.x);
-              const cy = toY(lum.y);
-              const lumSpec = getFixture(lum.fixtureId);
-              const rot = lum.rotationDeg || 0;
-              return (
-                <g key={lum.id}>
-                  <g transform={rot ? `rotate(${rot} ${cx} ${cy})` : undefined}>
-                    {renderLuminaireSymbol(
-                      lumSpec.shape,
-                      cx,
-                      cy,
-                      0.88,
-                      lumSpec.category,
-                      lumSpec.ipRating === 'IP65'
-                    )}
+            {(() => {
+              const uniqueZones = Array.from(new Set(rLums.map((l) => l.circuitId || 'C1'))).sort();
+              const multiZone = uniqueZones.length > 1;
+              return rLums.map((lum) => {
+                const cx = toX(lum.x);
+                const cy = toY(lum.y);
+                const lumSpec = getFixture(lum.fixtureId);
+                const rot = lum.rotationDeg || 0;
+                const zIdx = uniqueZones.indexOf(lum.circuitId || 'C1');
+                const circuitTag = multiZone
+                  ? `C${rIdx + 1}${String.fromCharCode(97 + Math.max(0, zIdx))}`
+                  : `C${rIdx + 1}`;
+                return (
+                  <g key={lum.id}>
+                    <g transform={rot ? `rotate(${rot} ${cx} ${cy})` : undefined}>
+                      {renderLuminaireSymbol(
+                        lumSpec.shape,
+                        cx,
+                        cy,
+                        0.88,
+                        lumSpec.category,
+                        lumSpec.ipRating === 'IP65'
+                      )}
+                    </g>
+                    <text x={cx + 12} y={cy + 2.5} fontSize={6.8} fontWeight="bold" fill="#0f172a">
+                      {lumSpec.code}·{circuitTag}
+                    </text>
                   </g>
-                  <text x={cx + 12} y={cy + 2.5} fontSize={6.8} fontWeight="bold" fill="#0f172a">
-                    {lumSpec.code}·C{rIdx + 1}
-                  </text>
-                </g>
-              );
-            })}
+                );
+              });
+            })()}
 
             {/* Rótulo limpio interior del local */}
             <g transform={`translate(${toX((bounds.minX + bounds.maxX) / 2)}, ${toY(bounds.maxY) - 16})`}>

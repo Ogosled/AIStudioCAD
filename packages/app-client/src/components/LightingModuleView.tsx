@@ -24,14 +24,22 @@ import { useCadStore } from '../store/useCadStore';
 import { auditLightingRoomsAea } from '../sizing/aea90364Engine';
 import {
   AMBIENT_PRESETS,
+  CLEANLINESS_PRESETS,
   DAYLIGHT_SCENARIOS,
   GLASS_PRESETS,
   LUMINAIRE_CATALOG,
   OBSTACLE_PRESETS,
   PLACEMENT_METHOD_META,
   ROOM_SHAPE_META,
+  SURFACE_TONE_PRESETS,
   createDefaultRooms,
+  getCleanlinessFromMaintenanceFactor,
+  getMaintenanceFactorForCleanliness,
+  getReflectanceForSurfaceTone,
+  getSurfaceToneFromReflectance,
+  type CircuitZoneId,
   type DaylightScenario,
+  type EnvironmentCleanliness,
   type LightingRoom,
   type LuminaireCategory,
   type ObstacleKind,
@@ -40,6 +48,7 @@ import {
   type RoomObstacle,
   type RoomShape,
   type RoomWindow,
+  type SurfaceKind,
 } from '../lighting/lightingTypes';
 import {
   autoPlaceAllRooms,
@@ -47,12 +56,12 @@ import {
   buildRoomPolygon,
   computePhotometricGrid,
   createManualLuminaire,
-  buildLightingPanelNetlist,
   getEffectiveMountHeight,
   getFixture,
   getRoomBounds,
   getRoomLocalPolygon,
   getWindowWorldGeometry,
+  optimizeRoomLuminaires,
 } from '../lighting/lightingEngine';
 import { Lighting3DCanvas } from '../lighting/Lighting3DCanvas';
 import { parseIesFile } from '../lighting/iesParser';
@@ -64,6 +73,7 @@ import {
   buildAutoReportTexts,
 } from '../lighting/lightingReportData';
 import { LightingReportView } from '../lighting/LightingReportView';
+import { LightingPanelView } from '../lighting/LightingPanelView';
 import { ElectricalCalcAeaView } from './ElectricalCalcAeaView';
 
 type InspectorTab = 'room' | 'luminaires' | 'windows' | 'obstacles';
@@ -172,7 +182,7 @@ export const LightingModuleView: React.FC = () => {
   );
 
   // Luminarias vigentes (manuales exactas o calculadas) + fotometría en tiempo real
-  const luminaires = useMemo(() => autoPlaceAllRooms(rooms), [rooms]);
+  const luminaires = useMemo(() => autoPlaceAllRooms(rooms, daylight), [rooms, daylight]);
   const summary = useMemo(() => computePhotometricGrid(rooms, luminaires, daylight), [rooms, luminaires, daylight]);
   const audits = useMemo(() => auditLightingRoomsAea(rooms, luminaires, 25), [rooms, luminaires]);
   const selStats = summary.rooms.find((s) => s.roomId === selectedRoom?.id);
@@ -233,9 +243,10 @@ export const LightingModuleView: React.FC = () => {
       cutDepthFrac: 0.45,
       ...(defaultCustomVerts ? { customVertices: defaultCustomVerts } : {}),
       targetLux: opts?.targetLux ?? 300,
-      maintenanceFactor: 0.8,
-      reflectanceCeiling: 0.7,
+      maintenanceFactor: 0.75,
+      reflectanceCeiling: 0.8,
       reflectanceWall: 0.5,
+      reflectanceFloor: 0.2,
       luminaireId,
       method: 'lumen_grid',
       placementMode: 'manual',
@@ -391,10 +402,53 @@ export const LightingModuleView: React.FC = () => {
 
   const handleOptimizePlacement = () => {
     if (!selectedRoom) return;
-    const optimized = autoPlaceLuminairesForRoom({ ...selectedRoom, placementMode: 'auto' });
-    updateSelectedRoom({ placementMode: 'manual', manualLuminaires: optimized });
-    setSelectedLuminaireId(optimized[0]?.id || null);
+    const res = optimizeRoomLuminaires(selectedRoom, daylight);
+    updateSelectedRoom({ placementMode: 'manual', manualLuminaires: res.luminaires });
+    // Limpiar overrides manuales previos del recinto para que el control Día/Noche automático actúe de inmediato
+    if (daylight.circuitOverrides) {
+      const prefix = `${selectedRoom.id}:`;
+      const nextOverrides = Object.fromEntries(
+        Object.entries(daylight.circuitOverrides).filter(([k]) => !k.startsWith(prefix))
+      );
+      setDaylight((prev) => ({ ...prev, circuitOverrides: nextOverrides }));
+    }
+    setSelectedLuminaireId(res.luminaires[0]?.id || null);
     setPlaceMode(false);
+
+    const circuitPart =
+      res.circuits.length > 1
+        ? ` (${res.circuits.map((c) => `${c.id}: ${c.count}`).join(' · ')})`
+        : '';
+    const luxPart =
+      daylight.scenario !== 'night' && res.daylightSavingsPct > 0
+        ? `${res.nightAvgLux} lx noche / ${res.dayAvgLux} lx día · -${res.daylightSavingsPct}% W`
+        : `${res.nightAvgLux} lx · U0 ${res.nightUniformityU0}`;
+    if (res.oversizedWarning) {
+      showToast(`Optimizado: ${res.luminaires.length} u.${circuitPart}. ${res.oversizedWarning}`, 'info');
+    } else {
+      showToast(`Optimizado: ${res.luminaires.length} u.${circuitPart} · ${luxPart}`, 'success');
+    }
+  };
+
+  const toggleRoomCircuit = (roomId: string, cid: CircuitZoneId, currentOn: boolean) => {
+    const key = `${roomId}:${cid}`;
+    setDaylight((prev) => ({
+      ...prev,
+      circuitOverrides: {
+        ...(prev.circuitOverrides || {}),
+        [key]: !currentOn,
+      },
+    }));
+  };
+
+  const resetRoomCircuitOverrides = (roomId: string) => {
+    const prefix = `${roomId}:`;
+    setDaylight((prev) => ({
+      ...prev,
+      circuitOverrides: Object.fromEntries(
+        Object.entries(prev.circuitOverrides || {}).filter(([k]) => !k.startsWith(prefix))
+      ),
+    }));
   };
 
   const removeRoom = (id: string) => {
@@ -511,6 +565,20 @@ export const LightingModuleView: React.FC = () => {
         context="lighting"
         lightingRooms={rooms}
         lightingLuminaires={luminaires}
+        onOpenLightingPanel={() => setLightingTab('panel')}
+      />
+    );
+  }
+
+  if (lightingTab === 'panel') {
+    return (
+      <LightingPanelView
+        rooms={rooms}
+        luminaires={luminaires}
+        summary={summary}
+        daylight={daylight}
+        isDark={isDark}
+        onGoToStudio3D={() => setLightingTab('studio3d')}
       />
     );
   }
@@ -882,6 +950,65 @@ export const LightingModuleView: React.FC = () => {
                 >
                   Luz Artificial: {daylight.artificialLightsOn ? 'ON' : 'OFF'}
                 </button>
+                {daylight.artificialLightsOn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDaylight((prev) => ({
+                        ...prev,
+                        autoDaylightControl: prev.autoDaylightControl === false ? true : false,
+                      }))
+                    }
+                    className={`w-full px-3 py-1.5 rounded-xl border text-[11px] font-medium flex items-center justify-between transition-colors ${
+                      daylight.autoDaylightControl !== false
+                        ? isDark ? 'bg-[#0A84FF]/15 border-[#0A84FF]/35 text-[#2997FF]' : 'bg-[#0071E3]/10 border-[#0071E3]/25 text-[#0071E3]'
+                        : subtleBtn
+                    }`}
+                    title="Apaga automáticamente los circuitos cercanos a ventanas cuando la luz natural cubre el objetivo"
+                  >
+                    <span>Circuitos Día/Noche</span>
+                    <span>{daylight.autoDaylightControl !== false ? 'AUTO' : 'MANUAL'}</span>
+                  </button>
+                )}
+                {selectedRoom && selStats?.circuits && selStats.circuits.length > 1 && daylight.artificialLightsOn && !daylight.emergencyMode && (
+                  <div className={`p-2 rounded-xl border space-y-1.5 ${innerCardCls}`}>
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className={`font-medium ${mutedText}`}>Circuitos · {selectedRoom.name}</span>
+                      {selStats.circuits.some((c) => c.isManualOverride) && (
+                        <button
+                          type="button"
+                          onClick={() => resetRoomCircuitOverrides(selectedRoom.id)}
+                          className="text-[10px] font-medium text-[#0071E3] dark:text-[#2997FF] hover:underline"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {selStats.circuits.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => toggleRoomCircuit(selectedRoom.id, c.id, c.isOn)}
+                          title={`${c.label}: ${c.count} u. (${c.watts} W) · ${c.autoReason || ''}`}
+                          className={`px-2 py-1 rounded-lg border text-[10.5px] font-medium flex items-center justify-between gap-1 transition-colors ${
+                            c.isOn
+                              ? isDark ? 'bg-[#30D158]/15 border-[#30D158]/35 text-[#30D158]' : 'bg-emerald-50 border-emerald-200 text-[#15803D]'
+                              : subtleBtn
+                          }`}
+                        >
+                          <span className="truncate">{c.label.replace(/^C\d+\s*·\s*/, `${c.id} `)}</span>
+                          <span className="font-mono text-[9.5px] shrink-0">{c.isOn ? 'ON' : 'OFF'}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {(selStats.daylightSavingsPct ?? 0) > 0 && (
+                      <div className="text-[10px] font-medium text-[#15803D] dark:text-[#30D158] text-right tabular-nums">
+                        Ahorro diurno: -{selStats.daylightSavingsPct}% W ({selStats.totalWatts}/{selStats.installedWatts} W)
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className={`p-2.5 rounded-xl border space-y-1.5 ${
                   daylight.emergencyMode
                     ? isDark ? 'bg-[#FF453A]/15 border-[#FF453A]/40' : 'bg-red-50 border-red-200'
@@ -926,14 +1053,13 @@ export const LightingModuleView: React.FC = () => {
                   type="button"
                   onClick={() => {
                     if (rooms.length === 0) return;
-                    const panelNetlist = buildLightingPanelNetlist(rooms, luminaires);
-                    loadCustomNetlist(panelNetlist, 'panel2d');
-                    showToast(`Tablero seccional generado (${rooms.length} circuitos)`, 'success');
+                    setLightingTab('panel');
+                    showToast('Tablero Seccional de Iluminación (TS-ILUM) abierto', 'success');
                     setEnvMenuOpen(false);
                   }}
                   className={`w-full px-3 py-1.5 rounded-xl border text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors ${subtleBtn}`}
                 >
-                  <LayoutGrid className="w-3.5 h-3.5" /> Generar Tablero 2D
+                  <LayoutGrid className="w-3.5 h-3.5" /> Tablero de Iluminación
                 </button>
               </div>
             )}
@@ -1058,6 +1184,11 @@ export const LightingModuleView: React.FC = () => {
                 {daylight.scenario !== 'night' && (selStats?.eAvgDaylight ?? 0) > 0 && (
                   <div className="col-span-2 text-[#D97706] dark:text-[#FF9F0A]">
                     Aporte Luz Natural: +{selStats?.eAvgDaylight} lx
+                  </div>
+                )}
+                {(selStats?.daylightSavingsPct ?? 0) > 0 && (
+                  <div className="col-span-2 text-[#15803D] dark:text-[#30D158]">
+                    Ahorro circuitos Día: -{selStats?.daylightSavingsPct}% ({selStats?.totalWatts}/{selStats?.installedWatts} W)
                   </div>
                 )}
               </div>
@@ -1287,6 +1418,124 @@ export const LightingModuleView: React.FC = () => {
                         className="w-full accent-[#0071E3] dark:accent-[#0A84FF] cursor-pointer"
                       />
                     </div>
+                  </div>
+
+                  {/* Superficies y Ambiente: Techo, Paredes, Piso (Claro/Medio/Oscuro) + Limpieza (Limpio/Normal/Sucio) */}
+                  <div className={`pt-3.5 border-t space-y-3 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12.5px] font-semibold tracking-[-0.01em]">Superficies y Ambiente</span>
+                      <span className={`text-[10.5px] ${mutedText}`}>IRAM-AADL</span>
+                    </div>
+
+                    {([
+                      { key: 'ceiling' as SurfaceKind, label: 'Techo', value: selectedRoom.reflectanceCeiling },
+                      { key: 'wall' as SurfaceKind, label: 'Paredes', value: selectedRoom.reflectanceWall },
+                      { key: 'floor' as SurfaceKind, label: 'Piso', value: selectedRoom.reflectanceFloor ?? 0.2 },
+                    ]).map((surf) => {
+                      const activeTone = getSurfaceToneFromReflectance(surf.key, surf.value);
+                      const presets = SURFACE_TONE_PRESETS[surf.key];
+                      const activePreset = presets.find((p) => p.id === activeTone) ?? presets[1];
+                      return (
+                        <div key={surf.key} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11.5px]">
+                            <span className="font-medium">{surf.label}</span>
+                            <span className={`tabular-nums text-[11px] font-medium ${mutedText}`}>
+                              ρ {activePreset.reflectance.toFixed(2).replace('.', ',')}
+                            </span>
+                          </div>
+                          <div
+                            role="radiogroup"
+                            aria-label={`Color de ${surf.label.toLowerCase()}`}
+                            className={`grid grid-cols-3 p-0.5 rounded-xl border ${
+                              isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-[#F2F3F7] border-black/[0.05]'
+                            }`}
+                          >
+                            {presets.map((preset) => {
+                              const isActive = activeTone === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={isActive}
+                                  onClick={() => {
+                                    const nextRefl = getReflectanceForSurfaceTone(surf.key, preset.id);
+                                    if (surf.key === 'ceiling') updateSelectedRoom({ reflectanceCeiling: nextRefl });
+                                    else if (surf.key === 'wall') updateSelectedRoom({ reflectanceWall: nextRefl });
+                                    else updateSelectedRoom({ reflectanceFloor: nextRefl });
+                                  }}
+                                  className={`py-1.5 px-2 rounded-[10px] text-[11px] font-medium flex items-center justify-center gap-1.5 transition-all ${
+                                    isActive
+                                      ? isDark
+                                        ? 'bg-[#2C2C2E] text-white shadow-sm'
+                                        : 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                                      : `${mutedText} hover:opacity-100`
+                                  }`}
+                                >
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                                    style={{ backgroundColor: isDark ? preset.swatchDark : preset.swatchLight }}
+                                  />
+                                  <span>{preset.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Estado del ambiente (Factor de Mantenimiento FM) */}
+                    {(() => {
+                      const activeCleanliness: EnvironmentCleanliness = getCleanlinessFromMaintenanceFactor(
+                        selectedRoom.maintenanceFactor
+                      );
+                      const activeCleanPreset =
+                        CLEANLINESS_PRESETS.find((c) => c.id === activeCleanliness) ?? CLEANLINESS_PRESETS[1];
+                      return (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="flex items-center justify-between text-[11.5px]">
+                            <span className="font-medium">Estado del ambiente</span>
+                            <span className={`tabular-nums text-[11px] font-medium ${mutedText}`}>
+                              FM {activeCleanPreset.maintenanceFactor.toFixed(2).replace('.', ',')}
+                            </span>
+                          </div>
+                          <div
+                            role="radiogroup"
+                            aria-label="Estado de limpieza del ambiente"
+                            className={`grid grid-cols-3 p-0.5 rounded-xl border ${
+                              isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-[#F2F3F7] border-black/[0.05]'
+                            }`}
+                          >
+                            {CLEANLINESS_PRESETS.map((preset) => {
+                              const isActive = activeCleanliness === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={isActive}
+                                  onClick={() =>
+                                    updateSelectedRoom({
+                                      maintenanceFactor: getMaintenanceFactorForCleanliness(preset.id),
+                                    })
+                                  }
+                                  className={`py-1.5 px-2 rounded-[10px] text-[11px] font-medium transition-all ${
+                                    isActive
+                                      ? isDark
+                                        ? 'bg-[#2C2C2E] text-white shadow-sm'
+                                        : 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                                      : `${mutedText} hover:opacity-100`
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {selectedRoom.shape !== 'rect' && selectedRoom.shape !== 'custom_poly' && (
@@ -1531,7 +1780,20 @@ export const LightingModuleView: React.FC = () => {
                                     : innerCardCls
                                 }`}
                               >
-                                <span className="truncate">#{i + 1} · {spec.code} ({lum.x}, {lum.y})</span>
+                                <span className="truncate flex items-center gap-1.5">
+                                  <span className="truncate">#{i + 1} · {spec.code} ({lum.x}, {lum.y})</span>
+                                  {lum.circuitId && (
+                                    <span
+                                      className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-semibold shrink-0 ${
+                                        lum.circuitId === 'C1'
+                                          ? isDark ? 'bg-[#FF9F0A]/18 text-[#FF9F0A]' : 'bg-amber-100/90 text-[#B45309]'
+                                          : isDark ? 'bg-[#0A84FF]/18 text-[#2997FF]' : 'bg-blue-100/90 text-[#0066CC]'
+                                      }`}
+                                    >
+                                      {lum.circuitId}
+                                    </span>
+                                  )}
+                                </span>
                                 <button
                                   type="button"
                                   aria-label={`Eliminar luminaria ${i + 1}`}
@@ -1548,6 +1810,7 @@ export const LightingModuleView: React.FC = () => {
                           const selLum = selectedRoomLums.find((l) => l.id === selectedLuminaireId) || selectedRoomLums[0];
                           if (!selLum) return null;
                           const rot = selLum.rotationDeg ?? 0;
+                          const cId = selLum.circuitId || 'C1';
                           return (
                             <div className="space-y-2 pt-1">
                               <div className="grid grid-cols-3 gap-1.5 text-[11px]">
@@ -1577,6 +1840,23 @@ export const LightingModuleView: React.FC = () => {
                                       }`}
                                     >
                                       {deg}°
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-1 text-[11px]">
+                                <span className={mutedText}>Circuito</span>
+                                <div className="flex items-center gap-1">
+                                  {(['C1', 'C2', 'C3'] as CircuitZoneId[]).map((cid) => (
+                                    <button
+                                      key={cid}
+                                      type="button"
+                                      onClick={() => handleUpdateManualLuminaire(selLum.id, { circuitId: cid })}
+                                      className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-medium ${
+                                        cId === cid ? activePillBtn : subtleBtn
+                                      }`}
+                                    >
+                                      {cid}
                                     </button>
                                   ))}
                                 </div>

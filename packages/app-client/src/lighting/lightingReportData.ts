@@ -139,13 +139,30 @@ export function buildAutoReportTexts(
   const objective =
     `La presente Memoria Técnica establece las bases de diseño luminotécnico y dimensionamiento eléctrico para la instalación de iluminación interior de ${rooms.length} recinto(s) (${totalArea} m² totales), dando cumplimiento a las normas IRAM-AADL J 20-06, Decreto 351/79 (Anexo IV) y Reglamentación AEA 90364 Parte 7 Sección 770/771 para instalaciones en baja tensión.`;
 
+  const zonedRooms = summary.rooms.filter((r) => (r.circuits?.length || 0) > 1);
+  const savingsNote =
+    (summary.daylightSavingsPct || 0) > 0
+      ? ` Con control automático Día/Noche por franjas de luz natural se logra un ahorro energético diurno del ${summary.daylightSavingsPct}% (${summary.totalWatts} W activos sobre ${summary.installedWatts ?? summary.totalWatts} W instalados).`
+      : '';
+  const zoningNote =
+    zonedRooms.length > 0
+      ? ` En ${zonedRooms.length} recinto(s) con aporte solar se proyectaron circuitos independientes por zona (franja ventana / interior) para encender parcialmente de día y al 100% en operación nocturna.`
+      : '';
+
+  const surfaceSummary = rooms
+    .map(
+      (r) =>
+        `${r.name} (ρt=${r.reflectanceCeiling.toFixed(2)}, ρp=${r.reflectanceWall.toFixed(2)}, ρs=${(r.reflectanceFloor ?? 0.2).toFixed(2)}, FM=${r.maintenanceFactor.toFixed(2)})`
+    )
+    .join('; ');
+
   const descriptiveCriteria =
-    `El cálculo fotométrico se resolvió mediante simulación tridimensional punto a punto sobre plano de trabajo a 0,85 m del nivel de piso terminado, considerando la geometría real de cada local (incluyendo plantas no rectangulares), reflectancias promedio de cielorraso/muros, factor de mantenimiento y trazado 3D de sombras sobre ${totalObs} obstáculo(s) físico(s) modelado(s). ` +
+    `El cálculo fotométrico se resolvió mediante simulación tridimensional punto a punto sobre plano de trabajo a 0,85 m del nivel de piso terminado, considerando la geometría real de cada local (incluyendo plantas no rectangulares), reflectancias de cielorraso/muros/piso y factor de mantenimiento (${surfaceSummary}), y trazado 3D de sombras sobre ${totalObs} obstáculo(s) físico(s) modelado(s). ` +
     `Se instalaron ${luminaires.length} luminaria(s) LED de alta eficiencia con alturas de montaje definidas (${mounts}). ` +
-    `Para el aprovechamiento de iluminación natural se modelaron ${totalWins} ventana(s) (${winArea} m² vidriados) bajo el escenario "${scenMeta.name}" (Norte rotado ${daylight.northAngleDeg}°).`;
+    `Para el aprovechamiento de iluminación natural se modelaron ${totalWins} ventana(s) (${winArea} m² vidriados) bajo el escenario "${scenMeta.name}" (Norte rotado ${daylight.northAngleDeg}°).${savingsNote}`;
 
   const electricalNotes =
-    `La alimentación eléctrica de iluminación totaliza ${summary.totalWatts} W (${summary.totalAmps220} A en 220V CA monofásico equivalente), distribuida en ${rooms.length} circuito(s) independiente(s) seccionales desde Tablero Seccional con interruptor general Q0, protección diferencial ID1 de alta sensibilidad (30 mA) e interruptores termomagnéticos curva C por recinto. ` +
+    `La alimentación eléctrica de iluminación totaliza ${summary.installedWatts ?? summary.totalWatts} W instalados (${summary.totalWatts} W activos · ${summary.totalAmps220} A en 220V CA monofásico equivalente), distribuida en ${rooms.length} recinto(s) desde Tablero Seccional con interruptor general Q0, protección diferencial ID1 de alta sensibilidad (30 mA) e interruptores termomagnéticos curva C.${zoningNote} ` +
     `Todos los conductores fueron seleccionados en cobre electrolítico IRAM NM 247-3 con sección mínima normativa ≥ 1,5 mm² para circuitos terminales y ≥ 2,5 mm² en alimentador principal, verificando caída de tensión máxima admisible ΔV ≤ 3%, capacidad térmica I²t y selectividad (${allElecOk ? 'VERIFICACIÓN AEA OK' : 'REQUIERE REVISIÓN EN PLANILLA'}).`;
 
   const conclusions =

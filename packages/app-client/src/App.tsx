@@ -124,7 +124,7 @@ const WorkspaceContent: React.FC = () => {
       {activeModule === 'lighting' && (
         <nav
           aria-label="Navegación Móvil Luminotecnia"
-          className={`md:hidden grid grid-cols-3 border-t backdrop-blur-xl shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
+          className={`md:hidden grid grid-cols-4 border-t backdrop-blur-xl shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
             isDark
               ? 'bg-[#141416]/90 border-white/[0.08] text-white/60'
               : 'bg-white/90 border-black/[0.08] text-[#1D1D1F]/60'
@@ -134,6 +134,7 @@ const WorkspaceContent: React.FC = () => {
             [
               { id: 'studio3d', label: 'Escena 3D', active: lightingTab === 'studio3d', icon: <Lightbulb className="w-4 h-4" /> },
               { id: 'calc_aea', label: 'Cálculo AEA', active: lightingTab === 'calc_aea', icon: <Calculator className="w-4 h-4" /> },
+              { id: 'panel', label: 'Tablero', active: lightingTab === 'panel', icon: <LayoutGrid className="w-4 h-4" /> },
               { id: 'report_plan', label: 'Memoria', active: lightingTab === 'report_plan', icon: <FileText className="w-4 h-4" /> },
             ] as const
           ).map((item) => (

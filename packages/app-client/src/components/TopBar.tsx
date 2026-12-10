@@ -64,6 +64,7 @@ export const TopBar: React.FC = () => {
   const lightTabs: { id: LightingTab; label: string }[] = [
     { id: 'studio3d', label: 'Escena 3D' },
     { id: 'calc_aea', label: 'Cálculo AEA' },
+    { id: 'panel', label: 'Tablero' },
     { id: 'report_plan', label: 'Memoria y Planos' },
   ];
 

@@ -17,7 +17,7 @@ import { createDefaultIramMetadata, type IramSheetMetadata } from '../blueprint/
 export type SuiteModuleId = 'home' | 'automation' | 'lighting' | 'sizing';
 export type DocsSubTab = 'terminals_bom' | 'symbols';
 export type WorkspaceTab = 'schematic' | 'panel2d' | 'docs_catalog' | 'calc_aea' | 'terminals_bom' | 'symbols';
-export type LightingTab = 'studio3d' | 'calc_aea' | 'report_plan';
+export type LightingTab = 'studio3d' | 'calc_aea' | 'panel' | 'report_plan';
 export type BlueprintMode = 'panel' | 'schematic' | 'both' | null;
 export type { ToolMode } from './cadHelpers';
 

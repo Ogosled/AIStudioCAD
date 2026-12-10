@@ -195,7 +195,13 @@ export function generateLightingPlanDxf(
       out += lineEnt('LUMINARIAS', lum.x - 0.32, cy, lum.x + 0.32, cy);
       out += lineEnt('LUMINARIAS', lum.x, cy - 0.32, lum.x, cy + 0.32);
     }
-    out += textEnt('TEXTOS', lum.x + 0.25, cy - 0.25, 0.16, `${spec.code}-C${rIdx + 1}`);
+    const roomZones = Array.from(
+      new Set(luminaires.filter((x) => x.roomId === lum.roomId).map((x) => x.circuitId || 'C1'))
+    ).sort();
+    const zIdx = roomZones.indexOf(lum.circuitId || 'C1');
+    const ctoLabel =
+      roomZones.length > 1 ? `C${rIdx + 1}${String.fromCharCode(97 + Math.max(0, zIdx))}` : `C${rIdx + 1}`;
+    out += textEnt('TEXTOS', lum.x + 0.25, cy - 0.25, 0.16, `${spec.code}-${ctoLabel}`);
   });
 
   // Marco y Rótulo Técnico resumido en DXF

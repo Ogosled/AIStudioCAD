@@ -23,10 +23,96 @@ export type DaylightScenario =
 
 export type CardinalOrientation = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SO' | 'O' | 'NO';
 
+export type CircuitZoneId = 'C1' | 'C2' | 'C3';
+
+export type SurfaceTone = 'light' | 'medium' | 'dark';
+export type SurfaceKind = 'ceiling' | 'wall' | 'floor';
+export type EnvironmentCleanliness = 'clean' | 'normal' | 'dirty';
+
+export interface SurfaceTonePreset {
+  id: SurfaceTone;
+  label: string;
+  reflectance: number;
+  swatchLight: string;
+  swatchDark: string;
+}
+
+export interface CleanlinessPreset {
+  id: EnvironmentCleanliness;
+  label: string;
+  maintenanceFactor: number;
+}
+
+export const SURFACE_TONE_PRESETS: Record<SurfaceKind, SurfaceTonePreset[]> = {
+  ceiling: [
+    { id: 'light', label: 'Claro', reflectance: 0.8, swatchLight: '#F8F9FB', swatchDark: '#E5E7EB' },
+    { id: 'medium', label: 'Medio', reflectance: 0.6, swatchLight: '#CBD5E1', swatchDark: '#94A3B8' },
+    { id: 'dark', label: 'Oscuro', reflectance: 0.3, swatchLight: '#475569', swatchDark: '#334155' },
+  ],
+  wall: [
+    { id: 'light', label: 'Claro', reflectance: 0.7, swatchLight: '#F3F4F6', swatchDark: '#D1D5DB' },
+    { id: 'medium', label: 'Medio', reflectance: 0.5, swatchLight: '#B8BFC9', swatchDark: '#6B7280' },
+    { id: 'dark', label: 'Oscuro', reflectance: 0.25, swatchLight: '#4B5563', swatchDark: '#374151' },
+  ],
+  floor: [
+    { id: 'light', label: 'Claro', reflectance: 0.35, swatchLight: '#E5E7EB', swatchDark: '#9CA3AF' },
+    { id: 'medium', label: 'Medio', reflectance: 0.2, swatchLight: '#9CA3AF', swatchDark: '#52525B' },
+    { id: 'dark', label: 'Oscuro', reflectance: 0.1, swatchLight: '#3F3F46', swatchDark: '#27272A' },
+  ],
+};
+
+export const CLEANLINESS_PRESETS: CleanlinessPreset[] = [
+  { id: 'clean', label: 'Limpio', maintenanceFactor: 0.85 },
+  { id: 'normal', label: 'Normal', maintenanceFactor: 0.75 },
+  { id: 'dirty', label: 'Sucio', maintenanceFactor: 0.62 },
+];
+
+export function getSurfaceToneFromReflectance(surface: SurfaceKind, value?: number): SurfaceTone {
+  const presets = SURFACE_TONE_PRESETS[surface];
+  const fallback = surface === 'ceiling' ? 0.8 : surface === 'wall' ? 0.5 : 0.2;
+  const v = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  let best = presets[0];
+  let bestDist = Infinity;
+  for (const preset of presets) {
+    const dist = Math.abs(v - preset.reflectance);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = preset;
+    }
+  }
+  return best.id;
+}
+
+export function getReflectanceForSurfaceTone(surface: SurfaceKind, tone: SurfaceTone): number {
+  const match = SURFACE_TONE_PRESETS[surface].find((p) => p.id === tone);
+  return match ? match.reflectance : SURFACE_TONE_PRESETS[surface][1].reflectance;
+}
+
+export function getCleanlinessFromMaintenanceFactor(mf?: number): EnvironmentCleanliness {
+  const v = typeof mf === 'number' && Number.isFinite(mf) ? mf : 0.8;
+  let best = CLEANLINESS_PRESETS[0];
+  let bestDist = Infinity;
+  for (const preset of CLEANLINESS_PRESETS) {
+    const dist = Math.abs(v - preset.maintenanceFactor);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = preset;
+    }
+  }
+  return best.id;
+}
+
+export function getMaintenanceFactorForCleanliness(cleanliness: EnvironmentCleanliness): number {
+  const match = CLEANLINESS_PRESETS.find((p) => p.id === cleanliness);
+  return match ? match.maintenanceFactor : 0.75;
+}
+
 export interface DaylightConfig {
   scenario: DaylightScenario;
   northAngleDeg: number; // rotación de ejes arquitectónicos respecto al Norte (0° = +Y apunta al Sur / -Y al Norte en pantalla)
   artificialLightsOn: boolean;
+  autoDaylightControl?: boolean; // conmuta automáticamente circuitos cercanos a ventanas de día (Daylight Harvesting)
+  circuitOverrides?: Record<string, boolean>; // override manual por `${roomId}:${circuitId}` -> ON/OFF
   emergencyMode?: boolean;
   emergencyMinLux?: number; // Mínimo Dec. 351/79: 1 lx vías escape / 5 lx salidas
 }
@@ -224,6 +310,7 @@ export interface LightingRoom {
   maintenanceFactor: number;
   reflectanceCeiling: number;
   reflectanceWall: number;
+  reflectanceFloor?: number;
   luminaireId: string;
   method: PlacementMethod;
   placementMode?: 'manual' | 'auto';
@@ -246,7 +333,18 @@ export interface PlacedLuminaire {
   beamAngleDeg: number;
   shape: LuminaireSpec['shape'];
   rotationDeg?: number;
+  circuitId?: CircuitZoneId; // circuito asignado dentro del recinto (C1 Zona Ventana, C2 Interior, C3 Fondo)
   iesCandelaCurve?: { angleDeg: number; cd: number }[];
+}
+
+export interface RoomCircuitStatus {
+  id: CircuitZoneId;
+  label: string;
+  count: number;
+  watts: number;
+  isOn: boolean;
+  isManualOverride?: boolean;
+  autoReason?: string;
 }
 
 export interface PhotometricCell {
@@ -263,11 +361,15 @@ export interface RoomPhotometricStats {
   roomName: string;
   areaM2: number;
   luminaireCount: number;
+  activeLuminaireCount?: number;
   eAvg: number;
   eMin: number;
   eMax: number;
   uniformityU0: number;
   totalWatts: number;
+  installedWatts?: number;
+  daylightSavingsPct?: number;
+  circuits?: RoomCircuitStatus[];
   targetLux: number;
   compliant: boolean;
   obstacleCount?: number;
@@ -288,6 +390,8 @@ export interface PhotometricSummary {
   cells: PhotometricCell[];
   rooms: RoomPhotometricStats[];
   totalWatts: number;
+  installedWatts?: number;
+  daylightSavingsPct?: number;
   totalAmps220: number;
   totalLuminaires: number;
   globalMaxLux: number;
@@ -575,6 +679,7 @@ export function createDefaultDaylightConfig(): DaylightConfig {
     scenario: 'clear_noon',
     northAngleDeg: 0,
     artificialLightsOn: true,
+    autoDaylightControl: true,
   };
 }
 
@@ -594,9 +699,10 @@ export function createDefaultRooms(): LightingRoom[] {
       cutWidthFrac: 0.45,
       cutDepthFrac: 0.45,
       targetLux: 300,
-      maintenanceFactor: 0.8,
-      reflectanceCeiling: 0.7,
+      maintenanceFactor: 0.75,
+      reflectanceCeiling: 0.8,
       reflectanceWall: 0.5,
+      reflectanceFloor: 0.2,
       luminaireId: 'batten-ip65-45',
       method: 'lumen_grid',
       taskZone: { xFrac: 0.2, yFrac: 0.25, wFrac: 0.45, dFrac: 0.5 },
@@ -668,8 +774,9 @@ export function createDefaultRooms(): LightingRoom[] {
       cutDepthFrac: 0.45,
       targetLux: 500,
       maintenanceFactor: 0.85,
-      reflectanceCeiling: 0.75,
-      reflectanceWall: 0.5,
+      reflectanceCeiling: 0.8,
+      reflectanceWall: 0.7,
+      reflectanceFloor: 0.2,
       luminaireId: 'panel-led-40',
       method: 'perimeter_focus',
       taskZone: { xFrac: 0.15, yFrac: 0.15, wFrac: 0.5, dFrac: 0.45 },

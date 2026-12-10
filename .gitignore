@@ -14,3 +14,6 @@ package-lock.json
 coverage/
 playwright-report/
 test-results/
+.playwright-cli/
+.aistudio/
+

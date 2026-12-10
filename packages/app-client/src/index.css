@@ -9,6 +9,11 @@ html, body, #root {
   padding: 0;
   overflow: hidden;
   overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
 /* Mantiene el punto de anclaje del cable en 1x1px exactos (brecha 0px) con área táctil/clic cómoda de 19x19px */

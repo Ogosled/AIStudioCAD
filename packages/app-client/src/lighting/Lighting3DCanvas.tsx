@@ -3,6 +3,7 @@ import { Layers, RotateCcw, Crosshair } from 'lucide-react';
 import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
 import {
   OBSTACLE_PRESETS,
+  getSurfaceToneFromReflectance,
   type DaylightConfig,
   type LightingRoom,
   type PhotometricSummary,
@@ -489,10 +490,27 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
           ctx.fill();
         }
 
+        // Surface material tones derived from ceiling/wall/floor reflectances (Claro / Medio / Oscuro)
+        const ceilingTone = getSurfaceToneFromReflectance('ceiling', room.reflectanceCeiling);
+        const wallTone = getSurfaceToneFromReflectance('wall', room.reflectanceWall);
+        const floorTone = getSurfaceToneFromReflectance('floor', room.reflectanceFloor);
+
+        const floorBaseColor = isDark
+          ? floorTone === 'light'
+            ? '#384050'
+            : floorTone === 'dark'
+              ? '#11141B'
+              : '#1E2330'
+          : floorTone === 'light'
+            ? '#F3F5F9'
+            : floorTone === 'dark'
+              ? '#4B5362'
+              : '#D8DEE8';
+
         // 2. Interior Floor Polygon (z = 0)
         const floorPts = poly.map((p) => project({ x: p.x, y: p.y, z: 0 }));
         drawPoly(floorPts);
-        ctx.fillStyle = isDark ? '#1B1F29' : '#E9EDF4';
+        ctx.fillStyle = floorBaseColor;
         ctx.fill();
 
         // 3. Silky-Smooth Continuous Photographic Lux Heatmap clipped cleanly inside floor polygon
@@ -579,9 +597,11 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
             ctx.save();
             drawPoly(floorPts);
             ctx.clip();
+            ctx.globalAlpha = floorTone === 'dark' ? (isDark ? 0.80 : 0.82) : floorTone === 'medium' ? (isDark ? 0.88 : 0.90) : 0.96;
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(bctx ? blurCanvas : offCanvas, bx0, by0, bw, bh);
+            ctx.globalAlpha = 1;
 
             // Subtle inner wall ambient occlusion vignette along baseboards
             drawPoly(floorPts);
@@ -655,16 +675,75 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
           const oa = outerPoly[em.i];
           const ob = outerPoly[nextIdx];
 
-          // Directional studio shading so perpendicular walls clearly separate at corners
+          // Directional studio shading tinted by room wall & ceiling reflectance tones
           const lightDir = em.outNx * 0.65 + em.outNy * 0.76;
-          const shadeInner = isDark
-            ? (lightDir > 0 ? '#272B35' : '#20232C')
-            : (lightDir > 0 ? '#F3F4F7' : '#E7EAEF');
-          const shadeOuter = isDark
-            ? (lightDir > 0 ? '#1C1F27' : '#161920')
-            : (lightDir > 0 ? '#D8DCE4' : '#CDD2DC');
-          const shadeTop = isDark ? '#383D4B' : '#FFFFFF';
-          const edgeStroke = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.11)';
+          const wallPalette = isDark
+            ? wallTone === 'light'
+              ? {
+                  topA: '#484F60',
+                  topB: '#3E4554',
+                  botA: '#363C4A',
+                  botB: '#2E3442',
+                  outerA: '#303644',
+                  outerB: '#282D3A',
+                }
+              : wallTone === 'dark'
+                ? {
+                    topA: '#1B1F27',
+                    topB: '#161920',
+                    botA: '#13161D',
+                    botB: '#0F1218',
+                    outerA: '#151820',
+                    outerB: '#10131A',
+                  }
+                : {
+                    topA: '#2C313D',
+                    topB: '#252A35',
+                    botA: '#20242E',
+                    botB: '#1B1E27',
+                    outerA: '#1E222B',
+                    outerB: '#181B23',
+                  }
+            : wallTone === 'light'
+              ? {
+                  topA: '#F8F9FB',
+                  topB: '#EFF2F6',
+                  botA: '#EBEEF4',
+                  botB: '#E2E6EE',
+                  outerA: '#DDE1E9',
+                  outerB: '#D2D7E1',
+                }
+              : wallTone === 'dark'
+                ? {
+                    topA: '#6E7584',
+                    topB: '#606775',
+                    botA: '#575E6C',
+                    botB: '#4B5260',
+                    outerA: '#545B69',
+                    outerB: '#484E5B',
+                  }
+                : {
+                    topA: '#D8DDE6',
+                    topB: '#CCD2DC',
+                    botA: '#C5CCD7',
+                    botB: '#B9C1CE',
+                    outerA: '#C1C7D3',
+                    outerB: '#B4BBC8',
+                  };
+
+          const shadeOuter = lightDir > 0 ? wallPalette.outerA : wallPalette.outerB;
+          const shadeTop = isDark
+            ? ceilingTone === 'light'
+              ? '#586073'
+              : ceilingTone === 'dark'
+                ? '#1F232C'
+                : '#383D4B'
+            : ceilingTone === 'light'
+              ? '#FFFFFF'
+              : ceilingTone === 'dark'
+                ? '#5B6270'
+                : '#CFD5DF';
+          const edgeStroke = isDark ? 'rgba(255,255,255,0.11)' : 'rgba(15,23,42,0.12)';
 
           const iA0 = project({ x: ia.x, y: ia.y, z: 0 });
           const iB0 = project({ x: ib.x, y: ib.y, z: 0 });
@@ -692,13 +771,8 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
           // Inner architectural wall face (with subtle vertical gradient from floor to ceiling)
           if (em.isBackWall || isTopDown) {
             const wallGrad = ctx.createLinearGradient(iA1.sx, iA1.sy, iA0.sx, iA0.sy);
-            if (isDark) {
-              wallGrad.addColorStop(0, lightDir > 0 ? '#2C303C' : '#252934');
-              wallGrad.addColorStop(1, lightDir > 0 ? '#20242E' : '#1B1E26');
-            } else {
-              wallGrad.addColorStop(0, lightDir > 0 ? '#F7F8FA' : '#ECEFF4');
-              wallGrad.addColorStop(1, lightDir > 0 ? '#E8EBF1' : '#DFE3EB');
-            }
+            wallGrad.addColorStop(0, lightDir > 0 ? wallPalette.topA : wallPalette.topB);
+            wallGrad.addColorStop(1, lightDir > 0 ? wallPalette.botA : wallPalette.botB);
             drawPoly([iA0, iB0, iB1, iA1]);
             ctx.fillStyle = wallGrad;
             ctx.fill();
@@ -1054,14 +1128,27 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
           }))
           .sort((a, b) => a.pFix.depth - b.pFix.depth);
 
+        const roomCircuitOnMap = new Map<string, boolean>();
+        if (roomStats?.circuits) {
+          for (const c of roomStats.circuits) {
+            roomCircuitOnMap.set(c.id, c.isOn);
+          }
+        }
+        const isEmergMode = Boolean(daylight.emergencyMode);
+
         for (const { lum, pTop, pFix } of roomLums) {
           const isLumSel = isSel && lum.id === selectedLuminaireId;
+          const isEmergency = lum.fixtureId.includes('emergency');
+          const cid = lum.circuitId || 'C1';
+          const lumLit = isEmergMode
+            ? isEmergency
+            : artOn && (roomCircuitOnMap.size > 0 ? roomCircuitOnMap.get(cid) !== false : true);
           const rotRad = ((lum.rotationDeg || 0) * Math.PI) / 180;
           const cosR = Math.cos(rotRad);
           const sinR = Math.sin(rotRad);
 
           // Ultra-soft subtle volumetric light glow downward when enabled
-          if (showCones && artOn && !isTopDown) {
+          if (showCones && lumLit && !isTopDown) {
             const dz = Math.max(0.5, lum.z - room.workPlaneM);
             const rBeam = Math.min(2.1, dz * Math.tan(((lum.beamAngleDeg || 100) * Math.PI) / 360) * 0.45);
             const c0 = project({ x: lum.x - rBeam, y: lum.y - rBeam, z: 0.05 });
@@ -1079,7 +1166,6 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
             }
           }
 
-          const isEmergency = lum.fixtureId.includes('emergency');
           const isLinear = lum.shape === 'batten' || lum.shape === 'linear' || isEmergency;
           const isPanel = lum.shape === 'panel';
 
@@ -1130,7 +1216,7 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
             const lt3 = project(toWorld(-halfL, halfW, lum.z + bodyH));
 
             // Soft glowing LED diffuser underside (fast multi-pass glow without shadowBlur)
-            if (artOn) {
+            if (lumLit) {
               const glowR = Math.max(14, (isPanel ? 24 : 18) * zoom);
               const haloGrad = ctx.createRadialGradient(pFix.sx, pFix.sy + 3, 2, pFix.sx, pFix.sy + 3, glowR);
               haloGrad.addColorStop(0, kelvinToRgba(lum.kelvin, isDark ? 0.36 : 0.28));
@@ -1168,7 +1254,7 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
 
             // Top sleek aluminum housing face
             drawPoly([lt0, lt1, lt2, lt3]);
-            ctx.fillStyle = artOn
+            ctx.fillStyle = lumLit
               ? (isPanel ? (isDark ? '#E8ECF2' : '#FFFFFF') : (isDark ? '#9BA2B0' : '#E2E6EE'))
               : (isDark ? '#4A505E' : '#C8CED8');
             ctx.fill();
@@ -1201,7 +1287,7 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
 
             const rx = Math.max(6, 9 * zoom);
             const ry = Math.max(4, 5.5 * zoom);
-            if (artOn) {
+            if (lumLit) {
               const haloGrad = ctx.createRadialGradient(pFix.sx, pFix.sy + 2, 1, pFix.sx, pFix.sy + 2, rx * 2.1);
               haloGrad.addColorStop(0, kelvinToRgba(lum.kelvin, isDark ? 0.38 : 0.28));
               haloGrad.addColorStop(1, kelvinToRgba(lum.kelvin, 0));
@@ -1212,7 +1298,7 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
             }
             ctx.beginPath();
             ctx.ellipse(pFix.sx, pFix.sy + 2, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fillStyle = artOn ? kelvinToRgba(lum.kelvin, 0.98) : (isDark ? '#4A505E' : '#C8CED8');
+            ctx.fillStyle = lumLit ? kelvinToRgba(lum.kelvin, 0.98) : (isDark ? '#4A505E' : '#C8CED8');
             ctx.fill();
 
             ctx.beginPath();

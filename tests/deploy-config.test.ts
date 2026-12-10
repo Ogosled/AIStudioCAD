@@ -56,4 +56,27 @@ describe('Configuración de Despliegue Netlify vs Vite', () => {
       expect(existsSync(df), `Archivo muerto aún existe: ${df}`).toBe(false);
     }
   });
+
+  it('cabeceras HTTP de Netlify, renovación de caché PWA y exclusiones de higiene configuradas', () => {
+    const rootDir = resolve(__dirname, '..');
+    const netlifyRaw = readFileSync(resolve(rootDir, 'netlify.toml'), 'utf-8');
+    const swRaw = readFileSync(resolve(rootDir, 'packages', 'app-client', 'public', 'sw.js'), 'utf-8');
+    const entryRaw = readFileSync(resolve(rootDir, 'packages', 'app-client', 'src', 'index.tsx'), 'utf-8');
+    const gitignoreRaw = readFileSync(resolve(rootDir, '.gitignore'), 'utf-8');
+
+    expect(netlifyRaw).toContain('for = "/sw.js"');
+    expect(netlifyRaw).toContain('Cache-Control = "no-cache, no-store, must-revalidate"');
+    expect(netlifyRaw).toContain('for = "/index.html"');
+    expect(netlifyRaw).toContain('Cache-Control = "no-cache, must-revalidate"');
+    expect(netlifyRaw).toContain('for = "/assets/*"');
+    expect(netlifyRaw).toContain('Cache-Control = "public, max-age=31536000, immutable"');
+
+    expect(swRaw).not.toContain("CACHE_NAME = 'electrocad-offline-v1'");
+    expect(swRaw).toMatch(/CACHE_NAME\s*=\s*'electrocad-offline-v\d+'/);
+    expect(entryRaw).toContain("updateViaCache: 'none'");
+
+    expect(gitignoreRaw).toContain('.playwright-cli/');
+    expect(existsSync(resolve(rootDir, '.playwright-cli'))).toBe(false);
+  });
 });
+
