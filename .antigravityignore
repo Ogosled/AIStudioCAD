@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+src-tauri/target/
+*.svg
+*.png
+*.jpg
+*.jpeg
+*.db
+*.sqlite
+pnpm-lock.yaml
+package-lock.json

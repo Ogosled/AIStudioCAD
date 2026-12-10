@@ -1,0 +1,73 @@
+{
+  "name": "01-arranque-directo",
+  "description": "Circuito de arranque directo de motor trifásico con guardamotor QM1, contactor KM1, pulsadores S0/S1 y retención 13-14",
+  "nodes": [
+    {
+      "id": "qm1",
+      "tag": "QM1",
+      "category": "breaker",
+      "state": { "closed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 5.0,
+      "thermalZone": "protection"
+    },
+    {
+      "id": "km1",
+      "tag": "KM1",
+      "category": "contactor",
+      "state": { "energized": true, "mainContactsClosed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "m1",
+      "tag": "M1",
+      "category": "motor_3ph",
+      "state": { "running": true, "nominalCurrentA": 7.5 },
+      "dinWidthMm": 0,
+      "powerLossW": 180.0,
+      "thermalZone": "bottom_terminals"
+    },
+    {
+      "id": "s0",
+      "tag": "S0",
+      "category": "pushbutton",
+      "state": { "type": "NC", "pressed": false },
+      "dinWidthMm": 18,
+      "powerLossW": 0.2,
+      "thermalZone": "control_logic"
+    },
+    {
+      "id": "s1",
+      "tag": "S1",
+      "category": "pushbutton",
+      "state": { "type": "NO", "pressed": true },
+      "dinWidthMm": 18,
+      "powerLossW": 0.2,
+      "thermalZone": "control_logic"
+    },
+    {
+      "id": "km1_aux",
+      "tag": "KM1_13_14",
+      "category": "contactor",
+      "linkedTag": "KM1",
+      "state": { "type": "NO", "closed": true },
+      "dinWidthMm": 0,
+      "powerLossW": 0.1,
+      "thermalZone": "control_logic"
+    }
+  ],
+  "wires": [
+    { "fromNode": "qm1", "fromPin": "2", "toNode": "km1", "toPin": "1" },
+    { "fromNode": "qm1", "fromPin": "4", "toNode": "km1", "toPin": "3" },
+    { "fromNode": "qm1", "fromPin": "6", "toNode": "km1", "toPin": "5" },
+    { "fromNode": "km1", "fromPin": "2", "toNode": "m1", "toPin": "U1" },
+    { "fromNode": "km1", "fromPin": "4", "toNode": "m1", "toPin": "V1" },
+    { "fromNode": "km1", "fromPin": "6", "toNode": "m1", "toPin": "W1" },
+    { "fromNode": "s0", "fromPin": "2", "toNode": "s1", "toPin": "13" },
+    { "fromNode": "s0", "fromPin": "2", "toNode": "km1_aux", "toPin": "13" },
+    { "fromNode": "s1", "fromPin": "14", "toNode": "km1", "toPin": "A1" },
+    { "fromNode": "km1_aux", "fromPin": "14", "toNode": "km1", "toPin": "A1" }
+  ]
+}

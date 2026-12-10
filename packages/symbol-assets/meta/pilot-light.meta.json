@@ -1,0 +1,24 @@
+{
+  "id": "pilot-light",
+  "name": "Piloto Luminoso LED (X1-X2)",
+  "category": "pilot_light",
+  "dinWidthMm": 22,
+  "powerLossW": 0.5,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "X1",
+      "label": "X1",
+      "x": 20,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "X2",
+      "label": "X2",
+      "x": 20,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

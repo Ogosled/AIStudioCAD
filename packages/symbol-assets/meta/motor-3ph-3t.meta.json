@@ -1,0 +1,38 @@
+{
+  "id": "motor-3ph-3t",
+  "name": "Motor Trifásico 3 Bornes (U1-V1-W1-PE)",
+  "category": "motor_3ph",
+  "dinWidthMm": 0,
+  "powerLossW": 0,
+  "thermalZone": "bottom_terminals",
+  "pins": [
+    {
+      "id": "U1",
+      "label": "U1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "V1",
+      "label": "V1",
+      "x": 30,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "W1",
+      "label": "W1",
+      "x": 50,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "PE",
+      "label": "PE",
+      "x": 70,
+      "y": 0,
+      "type": "pe"
+    }
+  ]
+}

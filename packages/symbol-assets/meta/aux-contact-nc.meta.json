@@ -1,0 +1,24 @@
+{
+  "id": "aux-contact-nc",
+  "name": "Contacto Auxiliar NC (21-22)",
+  "category": "auxiliary_relay",
+  "dinWidthMm": 9,
+  "powerLossW": 0.1,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "21",
+      "label": "21",
+      "x": 20,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "22",
+      "label": "22",
+      "x": 20,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

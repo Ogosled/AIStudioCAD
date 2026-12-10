@@ -1,0 +1,19 @@
+{
+  "name": "ElectroCAD Studio — CAD Eléctrico y Luminotecnia",
+  "short_name": "ElectroCAD",
+  "description": "Suite profesional de ingeniería eléctrica IEC 60617, Tablero 2D 1:1, Luminotecnia 3D IRAM 2010 y Cálculo AEA 90364.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

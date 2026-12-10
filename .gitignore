@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+web-deploy/
+src-tauri/target/
+raw_symbols/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+pnpm-lock.yaml
+package-lock.json
+coverage/
+playwright-report/
+test-results/

@@ -1,0 +1,77 @@
+{
+  "name": "03-estrella-triangulo",
+  "description": "Secuencia de arranque estrella-triángulo con contactor de línea KM1, estrella KM3, triángulo KM2 y temporizador KT1",
+  "nodes": [
+    {
+      "id": "qm1",
+      "tag": "QM1",
+      "category": "breaker",
+      "state": { "closed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 5.0,
+      "thermalZone": "protection"
+    },
+    {
+      "id": "km1",
+      "tag": "KM1",
+      "category": "contactor",
+      "state": { "role": "line", "energized": true },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "km2",
+      "tag": "KM2",
+      "category": "contactor",
+      "state": { "role": "delta", "energized": false },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "km3",
+      "tag": "KM3",
+      "category": "contactor",
+      "state": { "role": "star", "energized": true },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "kt1",
+      "tag": "KT1",
+      "category": "timer",
+      "state": { "delaySec": 5, "elapsedSec": 2, "timing": true },
+      "dinWidthMm": 18,
+      "powerLossW": 1.5,
+      "thermalZone": "control_logic"
+    },
+    {
+      "id": "m1",
+      "tag": "M1",
+      "category": "motor_3ph",
+      "state": { "running": true, "startingMode": "star" },
+      "dinWidthMm": 0,
+      "powerLossW": 180.0,
+      "thermalZone": "bottom_terminals"
+    }
+  ],
+  "wires": [
+    { "fromNode": "qm1", "fromPin": "2", "toNode": "km1", "toPin": "1" },
+    { "fromNode": "qm1", "fromPin": "4", "toNode": "km1", "toPin": "3" },
+    { "fromNode": "qm1", "fromPin": "6", "toNode": "km1", "toPin": "5" },
+    { "fromNode": "km1", "fromPin": "2", "toNode": "m1", "toPin": "U1" },
+    { "fromNode": "km1", "fromPin": "4", "toNode": "m1", "toPin": "V1" },
+    { "fromNode": "km1", "fromPin": "6", "toNode": "m1", "toPin": "W1" },
+    { "fromNode": "km2", "fromPin": "2", "toNode": "m1", "toPin": "W2" },
+    { "fromNode": "km2", "fromPin": "4", "toNode": "m1", "toPin": "U2" },
+    { "fromNode": "km2", "fromPin": "6", "toNode": "m1", "toPin": "V2" },
+    { "fromNode": "m1", "fromPin": "U2", "toNode": "km3", "toPin": "1" },
+    { "fromNode": "m1", "fromPin": "V2", "toNode": "km3", "toPin": "3" },
+    { "fromNode": "m1", "fromPin": "W2", "toNode": "km3", "toPin": "5" },
+    { "fromNode": "km3", "fromPin": "2", "toNode": "km3", "toPin": "4" },
+    { "fromNode": "km3", "fromPin": "4", "toNode": "km3", "toPin": "6" },
+    { "fromNode": "km1", "fromPin": "A1", "toNode": "kt1", "toPin": "A1" }
+  ]
+}

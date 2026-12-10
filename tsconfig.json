@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@cad/shared-schemas": ["./packages/shared-schemas/src/index.ts"],
+      "@cad/symbol-assets": ["./packages/symbol-assets/src/index.ts"],
+      "@cad/database-catalog": ["./packages/database-catalog/src/index.ts"],
+      "@cad/simulation-engine": ["./packages/simulation-engine/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*",
+    "tests/**/*"
+  ]
+}

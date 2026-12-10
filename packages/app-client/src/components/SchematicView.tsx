@@ -1,0 +1,959 @@
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  ConnectionMode,
+  ViewportPortal,
+  type Node,
+  type Edge,
+  type Connection,
+  type NodeChange,
+  type ReactFlowInstance,
+} from '@xyflow/react';
+import {
+  Plus,
+  X,
+  FileText,
+  ShieldAlert,
+  CheckCircle2,
+  Search,
+  Activity,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+} from 'lucide-react';
+import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
+import { runSchematicErc, type ErcIssue } from '../schematic/schematicErc';
+import { ALL_IEC_SYMBOLS, getDefaultSymbolForCategory, getSymbolById } from '@cad/symbol-assets';
+import { isControlEndpoint } from '@cad/simulation-engine';
+import type { PlcLadderRung } from '@cad/simulation-engine';
+import type { SymbolMeta, Component } from '@cad/shared-schemas';
+import { useCadStore } from '../store/useCadStore';
+import { getNextCorrelativeTag } from '../store/cadHelpers';
+import { computeSchematicWireRoutes, getNodePinWorldPos, pointsToSvgPath, type Point } from '../schematic/schematicWireRouter';
+import { computeCrossReferences } from '../schematic/crossReferences';
+import { ElectricalSymbolNode, type ElectricalNodeData } from './ElectricalSymbolNode';
+import { OrthogonalWireEdge, type OrthogonalEdgeData } from './OrthogonalWireEdge';
+import { IecPowerSvg } from './IecPowerSvg';
+import { IecControlSvg } from './IecControlSvg';
+import { CadeToolbar } from './CadeToolbar';
+import { CadeSheetFrame } from './CadeSheetFrame';
+import { InspectorPanel } from './InspectorPanel';
+import { PlcLadderEditorModal } from './PlcLadderEditorModal';
+
+const nodeTypes = { electrical: ElectricalSymbolNode };
+const edgeTypes = { orthogonal: OrthogonalWireEdge };
+
+const POWER_GHOST_CATS = new Set([
+  'power_source_ac', 'power_source_dc', 'power_supply_dc', 'control_transformer',
+  'fuse_holder', 'motor_breaker_qm', 'breaker', 'mcb_1p', 'mcb_2p', 'mcb_3p', 'mcb_4p',
+  'rcd_2p', 'rcd_4p', 'motor_3ph', 'motor_3ph_ind', 'motor_3ph_dahlander',
+  'motor_1ph', 'motor_dc', 'motor_dc_shunt', 'motor_dc_series',
+]);
+
+interface WireStartState {
+  nodeId: string;
+  pinId: string;
+  fromTapPoint?: Point;
+}
+
+export const SchematicView: React.FC = () => {
+  const {
+    activeTemplateId,
+    netlist, activeSheetId, setActiveSheetId, addSheet, renameSheet, deleteSheet,
+    insertMacro, saveActiveSheetAsMacro,
+    selectedNodeId, setSelectedNodeId, simRunning, setSimRunning,
+    elapsedMs, simResult, stepSimulation, resetSimulation, forceShortCircuitTest,
+    toolMode, setToolMode, pendingSymbol, setPendingSymbol,
+    addComponentFromSymbol, updateComponent, renameComponentTag, toggleContactType,
+    toggleComponentAction, setMomentaryPress, rotateComponent, deleteComponent,
+    addWire, connectWireTap, deleteWire, shiftWireBend, updateWireBend, updateWireWaypoints,
+    resetAllWireRoutes, branchFromWire, undo, redo, duplicateSelected, clearCanvas, setBlueprintMode,
+    customSymbols,
+  } = useCadStore();
+
+  const [paperWhite, setPaperWhite] = useState<boolean>(true);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState<boolean>(false);
+  const [ercOpen, setErcOpen] = useState<boolean>(false);
+  const ercRef = useRef<HTMLDivElement>(null);
+  useDismissiblePopover('schematic-erc', ercOpen, () => setErcOpen(false), ercRef);
+  const ercIssues = useMemo(() => runSchematicErc(netlist), [netlist]);
+
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const searchRef = useRef<HTMLDivElement>(null);
+  useDismissiblePopover('schematic-search', searchOpen, () => setSearchOpen(false), searchRef);
+
+  const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
+  const [timingOpen, setTimingOpen] = useState<boolean>(false);
+  const [timingSamples, setTimingSamples] = useState<{ tMs: number; signals: Record<string, boolean> }[]>([]);
+
+  const handleFocusErcIssue = useCallback((issue: ErcIssue) => {
+    setErcOpen(false);
+    if (issue.sheetId && issue.sheetId !== activeSheetId) {
+      setActiveSheetId(issue.sheetId);
+    }
+    if (issue.nodeId) {
+      setSelectedNodeId(issue.nodeId);
+      window.requestAnimationFrame(() => {
+        rfInstanceRef.current?.fitView({ nodes: [{ id: issue.nodeId! }], duration: 250, padding: 0.45 });
+      });
+    }
+  }, [activeSheetId, setActiveSheetId, setSelectedNodeId]);
+  const [editingPlcNodeId, setEditingPlcNodeId] = useState<string | null>(null);
+  const [ghostPos, setGhostPos] = useState<Point | null>(null);
+  const [wireCursorPos, setWireCursorPos] = useState<Point | null>(null);
+  const [pendingRotation, setPendingRotation] = useState<number>(0);
+  const [wireStart, setWireStart] = useState<WireStartState | null>(null);
+  const [dragPositions, setDragPositions] = useState<Record<string, Point>>({});
+  const [measuredVer, setMeasuredVer] = useState<number>(0);
+
+  const wireStartRef = useRef<WireStartState | null>(null);
+  const dragPositionsRef = useRef<Record<string, Point>>({});
+  const measuredDimsRef = useRef<Map<string, { width: number; height: number }>>(new Map());
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
+
+  const clearWireStart = useCallback(() => {
+    wireStartRef.current = null;
+    setWireStart(null);
+    setWireCursorPos(null);
+  }, []);
+
+  const selectedNode = useMemo(() => netlist.nodes.find((n) => n.id === selectedNodeId) || null, [netlist.nodes, selectedNodeId]);
+
+  useEffect(() => {
+    if (!rfInstanceRef.current || netlist.nodes.length === 0) return;
+    const id = window.setTimeout(() => {
+      rfInstanceRef.current?.fitView({ padding: 0.14, duration: 180 });
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [activeTemplateId, activeSheetId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if ((e.ctrlKey || e.metaKey) && ['d', 'v'].includes(e.key.toLowerCase())) { e.preventDefault(); duplicateSelected(); return; }
+      if (e.key === 'Escape') { setPendingSymbol(null); setGhostPos(null); setPendingRotation(0); clearWireStart(); setToolMode('select'); setMultiSelectedIds([]); return; }
+      if (e.key === 'r' || e.key === 'R') {
+        if (pendingSymbol) { setPendingRotation((r) => (r + 90) % 360); return; }
+        if (selectedNodeId) rotateComponent(selectedNodeId);
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNodeId) deleteComponent(selectedNodeId);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedNodeId, pendingSymbol, rotateComponent, deleteComponent, undo, redo, duplicateSelected, setPendingSymbol, setToolMode, clearWireStart]);
+
+  const trackedTimingNodes = useMemo(
+    () =>
+      netlist.nodes
+        .filter(
+          (n) =>
+            !n.linkedTag &&
+            (n.category === 'contactor' ||
+              n.category.startsWith('motor_') ||
+              n.category.startsWith('timer') ||
+              n.category === 'pilot_light')
+        )
+        .slice(0, 6),
+    [netlist.nodes]
+  );
+
+  useEffect(() => {
+    if (!simRunning && elapsedMs === 0) {
+      setTimingSamples([]);
+      return;
+    }
+    if (!simRunning) return;
+    if (elapsedMs % 200 !== 0) return;
+    const signals: Record<string, boolean> = {};
+    for (const tn of trackedTimingNodes) {
+      signals[tn.tag] =
+        simResult.activeNodes.includes(tn.id) ||
+        Boolean(tn.state['energized'] || tn.state['running'] || tn.state['lit'] || tn.state['done']);
+    }
+    setTimingSamples((prev) => [...prev.slice(-35), { tMs: elapsedMs, signals }]);
+  }, [simRunning, elapsedMs, trackedTimingNodes, simResult.activeNodes]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = netlist.nodes.filter((n) => !n.linkedTag);
+    if (!q) return list.slice(0, 12);
+    return list
+      .filter(
+        (n) =>
+          n.tag.toLowerCase().includes(q) ||
+          n.category.toLowerCase().includes(q) ||
+          (n.symbolId || '').toLowerCase().includes(q)
+      )
+      .slice(0, 12);
+  }, [netlist.nodes, searchQuery]);
+
+  const alignSelectedNodes = useCallback(
+    (axis: 'h' | 'v') => {
+      if (multiSelectedIds.length < 2) return;
+      const targets = netlist.nodes.filter(
+        (n) => (n.sheetId || 'sheet-1') === activeSheetId && multiSelectedIds.includes(n.id)
+      );
+      if (targets.length < 2) return;
+      const avg =
+        axis === 'h'
+          ? Math.round((targets.reduce((s, n) => s + (n.y ?? 0), 0) / targets.length) / 10) * 10
+          : Math.round((targets.reduce((s, n) => s + (n.x ?? 0), 0) / targets.length) / 10) * 10;
+      for (const n of targets) {
+        updateComponent(n.id, axis === 'h' ? { y: avg } : { x: avg });
+      }
+    },
+    [multiSelectedIds, netlist.nodes, activeSheetId, updateComponent]
+  );
+
+  const handlePinClick = useCallback((nodeId: string, pinId: string) => {
+    const prev = wireStartRef.current;
+    if (!prev) {
+      const st = { nodeId, pinId };
+      wireStartRef.current = st;
+      setWireStart(st);
+      return;
+    }
+    clearWireStart();
+    if (prev.nodeId !== nodeId || prev.pinId !== pinId || prev.fromTapPoint) {
+      addWire({
+        fromNode: prev.nodeId,
+        fromPin: prev.pinId,
+        toNode: nodeId,
+        toPin: pinId,
+        ...(prev.fromTapPoint ? { fromTapPoint: prev.fromTapPoint } : {}),
+      });
+    }
+  }, [addWire, clearWireStart]);
+
+  const handleTapWire = useCallback((targetWireIndex: number, tapPoint: Point) => {
+    const prev = wireStartRef.current;
+    if (!prev) return;
+    clearWireStart();
+    connectWireTap({
+      fromNode: prev.nodeId,
+      fromPin: prev.pinId,
+      targetWireIndex,
+      tapPoint,
+      ...(prev.fromTapPoint ? { fromTapPoint: prev.fromTapPoint } : {}),
+    });
+  }, [connectWireTap, clearWireStart]);
+
+  const handleStartWireFromTap = useCallback((sourceWireIndex: number, tapPoint: Point) => {
+    const w = netlist.wires[sourceWireIndex];
+    if (!w) return;
+    const nodeMap = new Map(netlist.nodes.map((n) => [n.id, n]));
+    const fn = nodeMap.get(w.fromNode);
+    const tn = nodeMap.get(w.toNode);
+    const isSupply = (n?: Component, pin?: string) =>
+      Boolean(n?.category === 'power_source_ac' || n?.category === 'power_source_dc' || pin === 'N' || pin === 'PE' || pin === 'DC_NEG');
+    let anchorNode = w.toNode;
+    let anchorPin = w.toPin;
+    if (isSupply(fn, w.fromPin) && !isSupply(tn, w.toPin)) {
+      anchorNode = w.fromNode;
+      anchorPin = w.fromPin;
+    } else if (!isSupply(tn, w.toPin)) {
+      const dF = Math.hypot((fn?.x ?? 0) - tapPoint.x, (fn?.y ?? 0) - tapPoint.y);
+      const dT = Math.hypot((tn?.x ?? 0) - tapPoint.x, (tn?.y ?? 0) - tapPoint.y);
+      if (dF < dT) {
+        anchorNode = w.fromNode;
+        anchorPin = w.fromPin;
+      }
+    }
+    const nextStart: WireStartState = { nodeId: anchorNode, pinId: anchorPin, fromTapPoint: tapPoint };
+    wireStartRef.current = nextStart;
+    setWireStart(nextStart);
+    setWireCursorPos(tapPoint);
+  }, [netlist.wires, netlist.nodes]);
+
+  const sheets = useMemo(
+    () => (netlist.sheets && netlist.sheets.length > 0 ? netlist.sheets : [{ id: 'sheet-1', name: 'Hoja 1: Fuerza y Mando' }]),
+    [netlist.sheets]
+  );
+  const effectiveSheetId = sheets.some((s) => s.id === activeSheetId) ? activeSheetId : sheets[0].id;
+  const activeSheetIndex = Math.max(0, sheets.findIndex((s) => s.id === effectiveSheetId));
+
+  const sheetNodes = useMemo(
+    () => netlist.nodes.filter((n) => (n.sheetId || 'sheet-1') === effectiveSheetId),
+    [netlist.nodes, effectiveSheetId]
+  );
+  const sheetNodeIdSet = useMemo(() => new Set(sheetNodes.map((n) => n.id)), [sheetNodes]);
+
+  const sheetWireEntries = useMemo(
+    () =>
+      netlist.wires
+        .map((w, origIdx) => ({ w, origIdx }))
+        .filter(({ w }) => sheetNodeIdSet.has(w.fromNode) && sheetNodeIdSet.has(w.toNode)),
+    [netlist.wires, sheetNodeIdSet]
+  );
+
+  const crossRefMap = useMemo(() => computeCrossReferences(netlist), [netlist]);
+
+  const rfNodes: Node[] = useMemo(() => {
+    return sheetNodes.map((n, idx) => {
+      const sym = (n.symbolId ? getSymbolById(n.symbolId) : undefined) || getDefaultSymbolForCategory(n.category);
+      const symW = sym?.widthPx || 80;
+      const symH = sym?.heightPx || 80;
+      const savedMeasured = measuredDimsRef.current.get(n.id);
+      const dragPos = dragPositions[n.id];
+      const rawX = dragPos?.x ?? n.x ?? (120 + (idx % 4) * 140);
+      const rawY = dragPos?.y ?? n.y ?? (90 + Math.floor(idx / 4) * 120);
+      const safeX = Number.isFinite(rawX) ? rawX : 120;
+      const safeY = Number.isFinite(rawY) ? rawY : 90;
+
+      const isActive = simResult.activeNodes.includes(n.id) || n.state['closed'] === true || n.state['energized'] === true;
+      const isShorted = simResult.hasShortCircuit && n.category.includes('contactor') && Boolean(n.state['energized']);
+      const motorStatus = simResult.motorStates[n.id];
+      const crossRefCols = (crossRefMap.get(n.id) || []).map((e) => e.summary);
+      const data: ElectricalNodeData = {
+        comp: n, isSelected: n.id === selectedNodeId, isActive, isShorted, simRunning, paperWhite, crossRefCols,
+        motorStatus, activePinStart: wireStart, onDirectToggle: toggleComponentAction, onMomentaryPress: setMomentaryPress, onPinClick: handlePinClick,
+      };
+      return {
+        id: n.id,
+        type: 'electrical',
+        selected: multiSelectedIds.includes(n.id) || n.id === selectedNodeId,
+        position: { x: safeX, y: safeY },
+        initialWidth: symW,
+        initialHeight: symH,
+        ...(savedMeasured ? { measured: savedMeasured } : {}),
+        data,
+      };
+    });
+  }, [sheetNodes, crossRefMap, dragPositions, measuredVer, selectedNodeId, multiSelectedIds, simResult, simRunning, paperWhite, wireStart, toggleComponentAction, setMomentaryPress, handlePinClick]);
+
+  const routedWires = useMemo(
+    () =>
+      computeSchematicWireRoutes(
+        sheetNodes,
+        sheetWireEntries.map((e) => e.w),
+        sheetWireEntries.reduce<Record<number, typeof simResult.wirePotentials[number]>>((acc, e, localIdx) => {
+          acc[localIdx] = simResult.wirePotentials[e.origIdx];
+          return acc;
+        }, {}),
+        dragPositions
+      ),
+    [sheetNodes, sheetWireEntries, simResult.wirePotentials, dragPositions]
+  );
+
+  const rfEdges: Edge[] = useMemo(() => {
+    const pinDegree = new Map<string, number>(), nodeMap = new Map(sheetNodes.map((n) => [n.id, n]));
+    for (const { w } of sheetWireEntries) {
+      if (!w.fromTapPoint) pinDegree.set(`${w.fromNode}:${w.fromPin}`, (pinDegree.get(`${w.fromNode}:${w.fromPin}`) || 0) + 1);
+      if (!w.tapPoint) pinDegree.set(`${w.toNode}:${w.toPin}`, (pinDegree.get(`${w.toNode}:${w.toPin}`) || 0) + 1);
+    }
+    return sheetWireEntries.map(({ w, origIdx }, localIdx) => {
+      const route = routedWires[localIdx];
+      return {
+        id: `w-${origIdx}`, type: 'orthogonal', source: w.fromNode, sourceHandle: w.fromPin, target: w.toNode, targetHandle: w.toPin,
+        data: {
+          wireIndex: origIdx, potential: simResult.wirePotentials[origIdx] || 'FLOATING', paperWhite, toolMode, simRunning,
+          isPowerWire: !(isControlEndpoint(nodeMap.get(w.fromNode), w.fromPin) || isControlEndpoint(nodeMap.get(w.toNode), w.toPin)),
+          hasSourceJunction: !w.fromTapPoint && (pinDegree.get(`${w.fromNode}:${w.fromPin}`) || 0) >= 2,
+          hasTargetJunction: !w.tapPoint && (pinDegree.get(`${w.toNode}:${w.toPin}`) || 0) >= 2,
+          hasWireStart: Boolean(wireStart),
+          points: route?.points,
+          junctionPoints: route?.junctionPoints,
+          isManual: route?.isManual,
+          bendX: w.bendX || 0, bendY: w.bendY || 0,
+          onUpdateWireBend: updateWireBend, onUpdateWireWaypoints: updateWireWaypoints,
+          onDeleteWire: deleteWire, onShiftBend: shiftWireBend, onBranchWire: branchFromWire,
+          onTapWire: handleTapWire, onStartWireFromTap: handleStartWireFromTap,
+        } satisfies OrthogonalEdgeData,
+      };
+    });
+  }, [sheetNodes, sheetWireEntries, routedWires, simResult.wirePotentials, paperWhite, toolMode, simRunning, wireStart, updateWireBend, updateWireWaypoints, deleteWire, shiftWireBend, branchFromWire, handleTapWire, handleStartWireFromTap]);
+
+  const handleNodesChange = useCallback((changes: NodeChange[]) => {
+    let dimChanged = false;
+    for (const ch of changes) {
+      if (ch.type === 'dimensions' && ch.dimensions && ch.dimensions.width > 0 && ch.dimensions.height > 0) {
+        const prev = measuredDimsRef.current.get(ch.id);
+        if (!prev || prev.width !== ch.dimensions.width || prev.height !== ch.dimensions.height) {
+          measuredDimsRef.current.set(ch.id, { width: ch.dimensions.width, height: ch.dimensions.height });
+          dimChanged = true;
+        }
+      } else if (ch.type === 'position') {
+        if (ch.dragging && ch.position && Number.isFinite(ch.position.x) && Number.isFinite(ch.position.y)) {
+          const sx = Math.round(ch.position.x / 10) * 10;
+          const sy = Math.round(ch.position.y / 10) * 10;
+          dragPositionsRef.current[ch.id] = { x: sx, y: sy };
+          setDragPositions((prev) => (prev[ch.id]?.x === sx && prev[ch.id]?.y === sy ? prev : { ...prev, [ch.id]: { x: sx, y: sy } }));
+        } else if (!ch.dragging) {
+          const fallback = dragPositionsRef.current[ch.id];
+          const finalPos = ch.position && Number.isFinite(ch.position.x) && Number.isFinite(ch.position.y)
+            ? { x: Math.round(ch.position.x / 10) * 10, y: Math.round(ch.position.y / 10) * 10 }
+            : fallback;
+          if (finalPos) {
+            updateComponent(ch.id, { x: finalPos.x, y: finalPos.y });
+          }
+          if (fallback) {
+            delete dragPositionsRef.current[ch.id];
+            setDragPositions((prev) => {
+              if (!(ch.id in prev)) return prev;
+              const copy = { ...prev };
+              delete copy[ch.id];
+              return copy;
+            });
+          }
+        }
+      }
+    }
+    if (dimChanged) setMeasuredVer((v) => v + 1);
+  }, [updateComponent]);
+
+  const handleNodeDragStop = useCallback((_e: unknown, node: Node) => {
+    const fallback = dragPositionsRef.current[node.id];
+    if (!fallback) return;
+    delete dragPositionsRef.current[node.id];
+    setDragPositions((prev) => {
+      if (!(node.id in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[node.id];
+      return copy;
+    });
+    const sx = Math.round((Number.isFinite(node.position.x) ? node.position.x : fallback.x) / 10) * 10;
+    const sy = Math.round((Number.isFinite(node.position.y) ? node.position.y : fallback.y) / 10) * 10;
+    updateComponent(node.id, { x: sx, y: sy });
+  }, [updateComponent]);
+
+  const handleConnect = useCallback((c: Connection) => {
+    if (c.source && c.target) {
+      addWire({ fromNode: c.source, fromPin: c.sourceHandle || '2', toNode: c.target, toPin: c.targetHandle || '1' });
+    }
+  }, [addWire]);
+
+  const screenToFlowSnapped = useCallback((clientX: number, clientY: number, sym?: SymbolMeta | null): Point | null => {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || (clientX === 0 && clientY === 0)) return null;
+    if (rfInstanceRef.current) {
+      const flowPos = rfInstanceRef.current.screenToFlowPosition({ x: clientX, y: clientY });
+      if (!Number.isFinite(flowPos.x) || !Number.isFinite(flowPos.y)) return null;
+      const w = sym?.widthPx || 0;
+      const h = sym?.heightPx || 0;
+      return {
+        x: Math.round((flowPos.x - w / 2) / 10) * 10,
+        y: Math.round((flowPos.y - h / 2) / 10) * 10,
+      };
+    }
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    return {
+      x: Math.max(40, Math.round((clientX - (rect?.left || 0) - (sym?.widthPx || 60) / 2) / 10) * 10),
+      y: Math.max(50, Math.round((clientY - (rect?.top || 0) - (sym?.heightPx || 60) / 2) / 10) * 10),
+    };
+  }, []);
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const symId = e.dataTransfer.getData('application/cad-symbol');
+    const sym: SymbolMeta | undefined = getSymbolById(symId) || ALL_IEC_SYMBOLS.find((s) => s.id === symId) || pendingSymbol || undefined;
+    if (sym) {
+      const pt = screenToFlowSnapped(e.clientX, e.clientY, sym);
+      if (pt) addComponentFromSymbol(sym, pt, pendingRotation);
+      setPendingSymbol(null);
+      setGhostPos(null);
+      setPendingRotation(0);
+    }
+  };
+
+  const activeGuidePos = useMemo(() => {
+    if (pendingSymbol && ghostPos) return { id: '__ghost__', x: ghostPos.x, y: ghostPos.y };
+    const dragEntry = Object.entries(dragPositions)[0];
+    if (dragEntry) return { id: dragEntry[0], x: dragEntry[1].x, y: dragEntry[1].y };
+    return null;
+  }, [pendingSymbol, ghostPos, dragPositions]);
+
+  const guideLines = useMemo(() => {
+    if (!activeGuidePos) return { xs: [] as number[], ys: [] as number[] };
+    const xs = new Set<number>();
+    const ys = new Set<number>();
+    for (const n of netlist.nodes) {
+      if (n.id === activeGuidePos.id) continue;
+      const nx = n.x ?? 0;
+      const ny = n.y ?? 0;
+      if (Math.abs(nx - activeGuidePos.x) <= 2) xs.add(activeGuidePos.x);
+      if (Math.abs(ny - activeGuidePos.y) <= 2) ys.add(activeGuidePos.y);
+    }
+    return { xs: Array.from(xs), ys: Array.from(ys) };
+  }, [activeGuidePos, netlist.nodes]);
+
+  const ghostComp = useMemo<Component | null>(() => {
+    if (!pendingSymbol || !ghostPos) return null;
+    const { tag, linkedTag } = getNextCorrelativeTag(netlist.nodes, pendingSymbol);
+    const isGhostNc = pendingSymbol.id.endsWith('-nc') || pendingSymbol.id === 'emergency-stop' || pendingSymbol.category === 'pushbutton_nc';
+    return {
+      id: '__ghost_preview__', tag, linkedTag, symbolId: pendingSymbol.id, category: pendingSymbol.category,
+      state: { ...(isGhostNc ? { type: 'NC' } : {}), closed: isGhostNc }, dinWidthMm: pendingSymbol.dinWidthMm,
+      powerLossW: pendingSymbol.powerLossW, thermalZone: pendingSymbol.thermalZone, pins: pendingSymbol.pins,
+      x: ghostPos.x, y: ghostPos.y, rotation: pendingRotation,
+    };
+  }, [pendingSymbol, ghostPos, pendingRotation, netlist.nodes]);
+
+  const rubberWirePath = useMemo(() => {
+    if (!wireStart || !wireCursorPos || simRunning) return null;
+    let startPos = wireStart.fromTapPoint;
+    if (!startPos) {
+      const startNode = netlist.nodes.find((n) => n.id === wireStart.nodeId);
+      if (!startNode) return null;
+      startPos = getNodePinWorldPos(startNode, wireStart.pinId, dragPositions).pos;
+    }
+    const midY = Math.round(((startPos.y + wireCursorPos.y) / 2) / 10) * 10;
+    return pointsToSvgPath([
+      startPos,
+      { x: startPos.x, y: midY },
+      { x: wireCursorPos.x, y: midY },
+      wireCursorPos,
+    ]);
+  }, [wireStart, wireCursorPos, simRunning, netlist.nodes, dragPositions]);
+
+  return (
+    <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden select-none">
+      <CadeToolbar
+        simRunning={simRunning} onPlay={() => setSimRunning(true)} onStop={resetSimulation}
+        onPause={() => setSimRunning(false)} onStep={() => stepSimulation(10)} onShortTest={forceShortCircuitTest}
+        elapsedMs={elapsedMs} hasShortCircuit={simResult.hasShortCircuit} paperWhite={paperWhite}
+        onTogglePaper={() => setPaperWhite(!paperWhite)} toolMode={toolMode} onSetToolMode={setToolMode}
+        pendingSymbol={pendingSymbol} onSelectSymbol={(s) => { setSelectedNodeId(null); setPendingSymbol(s); setPendingRotation(0); }}
+        onQuickInsertSymbol={(s) => addComponentFromSymbol(s, undefined, pendingRotation)}
+        onInsertMacro={(mac) => insertMacro(mac)}
+        onSaveSheetAsMacro={(name) => saveActiveSheetAsMacro(name)}
+        onUndo={undo} onRedo={redo} onDuplicate={duplicateSelected} onClearCanvas={clearCanvas}
+        onFitView={() => rfInstanceRef.current?.fitView({ padding: 0.14, duration: 220 })}
+        onResetWireRoutes={resetAllWireRoutes}
+        onOpenBlueprint={() => setBlueprintMode('schematic')}
+        mobilePaletteOpen={mobilePaletteOpen}
+        customSymbols={customSymbols}
+        onToggleMobilePalette={(open) => {
+          if (open) setSelectedNodeId(null);
+          setMobilePaletteOpen(open);
+        }}
+      />
+
+      {/* Barra Multi-Hoja de Proyecto (Fuerza, Mando, Auxiliares) */}
+      <div className="flex items-center gap-1 px-2 py-1 bg-slate-900 border-b border-slate-800 text-[10.5px] overflow-x-auto shrink-0">
+        {sheets.map((sh, idx) => {
+          const active = sh.id === effectiveSheetId;
+          return (
+            <div
+              key={sh.id}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md border cursor-pointer shrink-0 transition ${
+                active ? 'bg-sky-600 text-white border-sky-400 font-bold' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+              }`}
+              onClick={() => setActiveSheetId(sh.id)}
+              onDoubleClick={() => {
+                const next = window.prompt('Nombre de la hoja:', sh.name);
+                if (next) renameSheet(sh.id, next);
+              }}
+            >
+              <FileText className="w-3 h-3 shrink-0" />
+              <span>{idx + 1}. {sh.name}</span>
+              {sheets.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); deleteSheet(sh.id); }}
+                  className="ml-0.5 opacity-70 hover:opacity-100 hover:text-rose-200"
+                  title="Eliminar hoja"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => addSheet()}
+          className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-emerald-700 text-emerald-300 border border-slate-700 font-bold flex items-center gap-1 shrink-0"
+          title="Agregar nueva hoja al proyecto"
+        >
+          <Plus className="w-3 h-3" /> Hoja
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSearchOpen((v) => !v)}
+          className={`px-2 py-0.5 rounded-md border font-bold flex items-center gap-1 shrink-0 ${
+            searchOpen ? 'bg-sky-600 text-white border-sky-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+          }`}
+          title="Buscar componente por Tag (Ctrl+K)"
+        >
+          <Search className="w-3 h-3" /> <span className="hidden sm:inline">Buscar</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTimingOpen((v) => !v)}
+          className={`px-2 py-0.5 rounded-md border font-bold flex items-center gap-1 shrink-0 ${
+            timingOpen ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-slate-700'
+          }`}
+          title="Cronograma lógico de señales en vivo"
+        >
+          <Activity className="w-3 h-3" /> <span className="hidden sm:inline">Cronograma</span>
+        </button>
+
+        {simRunning && Object.keys(simResult.motorStates).length > 0 && (
+          <span className="px-2 py-0.5 rounded-md bg-sky-950 border border-sky-700/70 text-sky-300 font-mono font-bold shrink-0">
+            {Object.entries(simResult.motorStates)
+              .map(([mId, st]) => {
+                const tag = netlist.nodes.find((n) => n.id === mId)?.tag || 'M';
+                return `${tag}: ${st.currentA}A${st.inrushActive ? '⚡' : ''}`;
+              })
+              .join(' · ')}
+          </span>
+        )}
+
+        <div ref={ercRef} className="relative ml-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => setErcOpen((v) => !v)}
+            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold flex items-center gap-1 ${
+              ercIssues.length === 0
+                ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-300 hover:bg-emerald-900'
+                : 'bg-amber-950/80 border-amber-500/70 text-amber-300 hover:bg-amber-900'
+            }`}
+            title="Verificación Eléctrica ERC del esquema activo"
+          >
+            {ercIssues.length === 0 ? <CheckCircle2 className="w-3 h-3" /> : <ShieldAlert className="w-3 h-3" />}
+            <span>{ercIssues.length === 0 ? 'ERC OK' : `ERC (${ercIssues.length})`}</span>
+          </button>
+          {ercOpen && (
+            <div className="absolute right-0 top-full mt-1 w-72 sm:w-80 rounded-xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl p-2 space-y-1.5 z-50 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-1">
+                <span className="font-bold text-amber-300">Verificación Eléctrica (ERC)</span>
+                <button type="button" onClick={() => setErcOpen(false)} className="p-0.5 hover:bg-slate-800 rounded"><X className="w-3.5 h-3.5" /></button>
+              </div>
+              {ercIssues.length === 0 ? (
+                <div className="text-emerald-400 text-[11px] py-1">Sin observaciones normativas ni nodos aislados.</div>
+              ) : (
+                <div className="max-h-52 overflow-y-auto space-y-1">
+                  {ercIssues.map((iss) => (
+                    <button
+                      key={iss.id}
+                      type="button"
+                      onClick={() => handleFocusErcIssue(iss)}
+                      className="w-full text-left p-1.5 rounded-lg border border-slate-800 bg-slate-950/70 hover:border-amber-500/50 space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
+                        <span className={iss.severity === 'error' ? 'text-rose-400 font-bold' : 'text-amber-300 font-bold'}>{iss.code}</span>
+                        {iss.nodeId && <span className="text-sky-400">Ir al elemento →</span>}
+                      </div>
+                      <div className="text-[11px] text-slate-200">{iss.message}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+        {searchOpen && (
+          <div
+            ref={searchRef}
+            className="absolute top-2 left-2 sm:left-auto sm:right-2 z-50 w-72 rounded-xl border border-slate-700 bg-slate-900/95 text-slate-100 shadow-2xl p-2 space-y-1.5 text-xs"
+          >
+            <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
+              <Search className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                aria-label="Buscar componente en esquema"
+                placeholder="Buscar tag (KM1, Q1, S0)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-transparent outline-none text-xs text-white"
+              />
+              <button type="button" onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+            </div>
+            <div className="max-h-48 overflow-y-auto space-y-1">
+              {searchResults.length === 0 ? (
+                <div className="text-[11px] text-slate-400 px-1 py-1">Sin coincidencias</div>
+              ) : (
+                searchResults.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      if (n.sheetId && n.sheetId !== effectiveSheetId) setActiveSheetId(n.sheetId);
+                      setSelectedNodeId(n.id);
+                      setSearchOpen(false);
+                      window.requestAnimationFrame(() => {
+                        rfInstanceRef.current?.fitView({ nodes: [{ id: n.id }], duration: 250, padding: 0.45 });
+                      });
+                    }}
+                    className="w-full text-left px-2 py-1 rounded hover:bg-slate-800 flex items-center justify-between gap-2"
+                  >
+                    <span className="font-mono font-bold text-amber-300">{n.tag}</span>
+                    <span className="text-[10.5px] text-slate-400 truncate">{n.symbolId || n.category}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {multiSelectedIds.length >= 2 && (
+          <div className="absolute top-2 left-2 z-40 flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/95 border border-sky-500/60 text-white text-[11px] shadow-xl">
+            <span className="font-bold text-sky-300 mr-1">{multiSelectedIds.length} selec.:</span>
+            <button
+              type="button"
+              onClick={() => alignSelectedNodes('h')}
+              className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-700 flex items-center gap-1 font-semibold"
+              title="Alinear horizontalmente"
+            >
+              <AlignCenterHorizontal className="w-3 h-3" /> Alinear H
+            </button>
+            <button
+              type="button"
+              onClick={() => alignSelectedNodes('v')}
+              className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-700 flex items-center gap-1 font-semibold"
+              title="Alinear verticalmente"
+            >
+              <AlignCenterVertical className="w-3 h-3" /> Alinear V
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={wrapperRef}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            if (pendingSymbol) {
+              const pt = screenToFlowSnapped(e.clientX, e.clientY, pendingSymbol);
+              if (pt) setGhostPos(pt);
+            }
+          }}
+          onDrop={handleDrop}
+          onDragLeave={() => { if (pendingSymbol) setGhostPos(null); }}
+          onMouseMove={(e) => {
+            if (pendingSymbol) {
+              const pt = screenToFlowSnapped(e.clientX, e.clientY, pendingSymbol);
+              if (pt) setGhostPos(pt);
+            } else if (wireStart && !simRunning) {
+              const pt = screenToFlowSnapped(e.clientX, e.clientY, null);
+              if (pt) setWireCursorPos(pt);
+            }
+          }}
+          className={`flex-1 relative h-full min-h-0 ${paperWhite ? 'bg-white text-slate-900' : 'bg-slate-950 text-slate-100'}`}
+        >
+          <CadeSheetFrame
+            projectName={netlist.name || 'Esquema Eléctrico Industrial'}
+            nodeCount={sheetNodes.length}
+            wireCount={sheetWireEntries.length}
+            simRunning={simRunning}
+            paperWhite={paperWhite}
+            sheetLabel={`${activeSheetIndex + 1}/${sheets.length}`}
+          />
+
+          {/* Banner flotante contextual en colocación o cableado */}
+          {(wireStart || pendingSymbol) && !simRunning && (
+            <div className="absolute top-2.5 right-2.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-700 text-white font-mono text-[10px] font-bold shadow-lg max-w-[calc(100%-20px)]">
+              <span className="truncate">
+                {wireStart
+                  ? `Conectando desde ${wireStart.fromTapPoint ? 'empalme' : `:${wireStart.pinId}`} → clic en borne o cable`
+                  : `Ubicando ${pendingSymbol?.name} — Toca la hoja para soltar`}
+              </span>
+              <button
+                onClick={() => { clearWireStart(); setPendingSymbol(null); setGhostPos(null); }}
+                className="p-0.5 rounded bg-cyan-900 hover:bg-cyan-950"
+                title="Cancelar"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* Botón Flotante Mobile para Insertar Símbolos */}
+          {!simRunning && !mobilePaletteOpen && (
+            <button
+              type="button"
+              onClick={() => { setSelectedNodeId(null); setMobilePaletteOpen(true); }}
+              className="md:hidden fixed right-3 bottom-16 z-30 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-xl touch-manipulation"
+            >
+              <Plus className="w-4 h-4" /> Símbolos
+            </button>
+          )}
+
+          <ReactFlow
+            onInit={(inst) => { rfInstanceRef.current = inst; }}
+            nodes={rfNodes}
+            edges={rfEdges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            nodesDraggable={!simRunning}
+            nodesConnectable={!simRunning}
+            connectionMode={ConnectionMode.Loose}
+            onNodesChange={handleNodesChange}
+            onNodeDragStop={handleNodeDragStop}
+            minZoom={0.25}
+            maxZoom={2.5}
+            translateExtent={[[-800, -500], [3800, 2800]]}
+            onSelectionChange={({ nodes: sel }) => setMultiSelectedIds(sel.map((x) => x.id))}
+            onNodeClick={(e, n) => {
+              if (toolMode === 'eraser') deleteComponent(n.id);
+              else {
+                setMobilePaletteOpen(false);
+                setSelectedNodeId(n.id);
+                if (e.shiftKey) {
+                  setMultiSelectedIds((prev) => (prev.includes(n.id) ? prev.filter((x) => x !== n.id) : [...prev, n.id]));
+                } else {
+                  setMultiSelectedIds([n.id]);
+                }
+              }
+            }}
+            onNodeDoubleClick={(_e, n) => {
+              const found = netlist.nodes.find((c) => c.id === n.id);
+              if (found?.category === 'plc_module') setEditingPlcNodeId(found.id);
+            }}
+            onPaneClick={(e) => {
+              if (wireStartRef.current) clearWireStart();
+              if (pendingSymbol) {
+                const pt = screenToFlowSnapped(e.clientX, e.clientY, pendingSymbol);
+                if (pt) addComponentFromSymbol(pendingSymbol, pt, pendingRotation);
+                if (!e.shiftKey) { setPendingSymbol(null); setGhostPos(null); setPendingRotation(0); }
+              } else {
+                setSelectedNodeId(null);
+              }
+            }}
+            onConnect={handleConnect}
+            snapToGrid
+            snapGrid={[10, 10]}
+            fitView
+          >
+            <Background color={paperWhite ? '#d1d5db' : '#334155'} gap={10} size={0.9} />
+            <Controls className="!bottom-3 md:!bottom-20 !left-3 md:!left-6" />
+
+            <ViewportPortal>
+              <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
+                {guideLines.xs.map((gx) => (
+                  <line key={`gx-${gx}`} x1={gx} y1={-400} x2={gx} y2={1600} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.7} />
+                ))}
+                {guideLines.ys.map((gy) => (
+                  <line key={`gy-${gy}`} x1={-400} y1={gy} x2={2200} y2={gy} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.7} />
+                ))}
+                {rubberWirePath && (
+                  <path d={rubberWirePath} fill="none" stroke="#0891b2" strokeWidth={1.6} strokeDasharray="5 3" />
+                )}
+              </svg>
+
+              {pendingSymbol && ghostPos && ghostComp && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `${ghostPos.x}px`,
+                    top: `${ghostPos.y}px`,
+                    width: `${pendingSymbol.widthPx || 80}px`,
+                    height: `${pendingSymbol.heightPx || 80}px`,
+                    transform: pendingRotation ? `rotate(${pendingRotation}deg)` : undefined,
+                    pointerEvents: 'none',
+                    zIndex: 60,
+                  }}
+                  className="text-cyan-600 opacity-85 ring-1 ring-dashed ring-cyan-500 bg-cyan-400/10 rounded-sm"
+                >
+                  <div className="absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-cyan-700 text-white font-mono font-bold text-[8px] whitespace-nowrap shadow">
+                    {ghostComp.tag} ({ghostPos.x},{ghostPos.y}) Rot:{pendingRotation}° [R]
+                  </div>
+                  {POWER_GHOST_CATS.has(pendingSymbol.category) ? (
+                    <IecPowerSvg comp={ghostComp} closed={Boolean(ghostComp.state['closed'])} tripped={false} paperWhite={paperWhite} />
+                  ) : (
+                    <IecControlSvg comp={ghostComp} closed={Boolean(ghostComp.state['closed'])} energized={false} paperWhite={paperWhite} />
+                  )}
+                  {(pendingSymbol.pins || []).map((pin) => (
+                    <span
+                      key={pin.id}
+                      style={{ left: `${pin.x}px`, top: `${pin.y}px` }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-cyan-500 border border-white shadow"
+                    />
+                  ))}
+                </div>
+              )}
+            </ViewportPortal>
+          </ReactFlow>
+        </div>
+
+        {selectedNode && (
+          <InspectorPanel
+            selectedNode={selectedNode} allNodes={netlist.nodes} wires={netlist.wires}
+            onUpdate={updateComponent} onRenameTag={renameComponentTag} onToggleContactType={toggleContactType}
+            onToggleAction={toggleComponentAction} onRotate={rotateComponent}
+            onDelete={deleteComponent} onDuplicate={duplicateSelected}
+            onEditPlcLadder={(nodeId) => setEditingPlcNodeId(nodeId)}
+            onClose={() => setSelectedNodeId(null)}
+          />
+        )}
+      </div>
+
+      {timingOpen && (
+        <div className="shrink-0 h-28 bg-slate-950 border-t border-slate-800 px-3 py-1.5 flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-300">
+            <span className="font-bold text-indigo-300 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5" /> Cronograma Lógico ({trackedTimingNodes.length} señales · {(elapsedMs / 1000).toFixed(1)}s)
+            </span>
+            <button type="button" onClick={() => setTimingOpen(false)} className="text-slate-400 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+          </div>
+          {trackedTimingNodes.length === 0 ? (
+            <div className="text-[11px] text-slate-500">Agrega contactores, temporizadores o motores para visualizar ondas en simulación.</div>
+          ) : (
+            <svg viewBox="0 0 600 84" preserveAspectRatio="none" className="w-full flex-1 bg-slate-900/70 rounded border border-slate-800">
+              {trackedTimingNodes.map((tn, rowIdx) => {
+                const rowH = 84 / trackedTimingNodes.length;
+                const yLow = (rowIdx + 1) * rowH - 3;
+                const yHigh = rowIdx * rowH + 3;
+                const liveNow =
+                  simResult.activeNodes.includes(tn.id) ||
+                  Boolean(tn.state['energized'] || tn.state['running'] || tn.state['lit'] || tn.state['done']);
+                let dPath = `M 58 ${liveNow ? yHigh.toFixed(1) : yLow.toFixed(1)} H 594`;
+                if (timingSamples.length > 0) {
+                  const firstY = timingSamples[0].signals[tn.tag] ? yHigh : yLow;
+                  const segs = [`M 58 ${firstY.toFixed(1)}`];
+                  for (let i = 1; i < timingSamples.length; i++) {
+                    const x = (58 + (i / Math.max(1, timingSamples.length - 1)) * 536).toFixed(1);
+                    const y = (timingSamples[i].signals[tn.tag] ? yHigh : yLow).toFixed(1);
+                    segs.push(`H ${x} V ${y}`);
+                  }
+                  segs.push('H 594');
+                  dPath = segs.join(' ');
+                }
+                const colors = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#f87171'];
+                return (
+                  <g key={tn.id}>
+                    <text x={4} y={yLow - 1} fontSize={8} fontWeight="bold" fill={colors[rowIdx % colors.length]} fontFamily="monospace">
+                      {tn.tag}
+                    </text>
+                    <path d={dPath} fill="none" stroke={colors[rowIdx % colors.length]} strokeWidth={1.6} />
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+        </div>
+      )}
+
+      {editingPlcNodeId && (() => {
+        const plc = netlist.nodes.find((n) => n.id === editingPlcNodeId);
+        if (!plc) return null;
+        return (
+          <PlcLadderEditorModal
+            plcNode={plc}
+            simRunning={simRunning}
+            onSaveRungs={(nextRungs: PlcLadderRung[]) =>
+              updateComponent(plc.id, { state: { ...plc.state, ladderRungs: nextRungs } })
+            }
+            onClose={() => setEditingPlcNodeId(null)}
+          />
+        );
+      })()}
+    </div>
+  );
+};

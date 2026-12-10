@@ -1,0 +1,38 @@
+{
+  "id": "power-source-dc",
+  "name": "Fuente Alimentación CC +24V / 0V",
+  "category": "power_source_dc",
+  "dinWidthMm": 54,
+  "powerLossW": 8.5,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "L1",
+      "label": "L1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "N",
+      "label": "N",
+      "x": 50,
+      "y": 0,
+      "type": "neutral"
+    },
+    {
+      "id": "DC_POS",
+      "label": "+24V",
+      "x": 10,
+      "y": 60,
+      "type": "control"
+    },
+    {
+      "id": "DC_NEG",
+      "label": "0V",
+      "x": 50,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

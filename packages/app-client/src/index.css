@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Mantiene el punto de anclaje del cable en 1x1px exactos (brecha 0px) con área táctil/clic cómoda de 19x19px */
+.react-flow__handle.cad-pin-handle {
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 1px !important;
+  min-height: 1px !important;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.react-flow__handle.cad-pin-handle::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px;
+}
+
+/* Animaciones modernas GPU-aceleradas para Inicio y transiciones de vistas */
+@keyframes fadeUpIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ambientFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.52;
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.06);
+    opacity: 0.78;
+  }
+}
+
+@keyframes cardSheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUpIn 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-view-enter {
+  animation: viewEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-ambient {
+  animation: ambientFloat 9s ease-in-out infinite;
+}
+
+.group:hover .card-sheen-sweep {
+  animation: cardSheen 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-grid-bg {
+  background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.16) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-view-enter,
+  .animate-ambient,
+  .group:hover .card-sheen-sweep {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "pushbutton-no",
+  "name": "Pulsador de Marcha NA (13-14)",
+  "category": "pushbutton_no",
+  "dinWidthMm": 22,
+  "powerLossW": 0.1,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "13",
+      "label": "3/13",
+      "x": 20,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "14",
+      "label": "4/14",
+      "x": 20,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

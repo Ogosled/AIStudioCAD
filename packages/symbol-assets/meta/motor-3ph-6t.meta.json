@@ -1,0 +1,59 @@
+{
+  "id": "motor-3ph-6t",
+  "name": "Motor Trifásico 6 Bornes (U1..W2)",
+  "category": "motor_3ph_ind",
+  "dinWidthMm": 0,
+  "powerLossW": 0,
+  "thermalZone": "bottom_terminals",
+  "pins": [
+    {
+      "id": "U1",
+      "label": "U1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "V1",
+      "label": "V1",
+      "x": 30,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "W1",
+      "label": "W1",
+      "x": 50,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "PE",
+      "label": "PE",
+      "x": 70,
+      "y": 0,
+      "type": "pe"
+    },
+    {
+      "id": "U2",
+      "label": "U2",
+      "x": 10,
+      "y": 80,
+      "type": "power"
+    },
+    {
+      "id": "V2",
+      "label": "V2",
+      "x": 30,
+      "y": 80,
+      "type": "power"
+    },
+    {
+      "id": "W2",
+      "label": "W2",
+      "x": 50,
+      "y": 80,
+      "type": "power"
+    }
+  ]
+}

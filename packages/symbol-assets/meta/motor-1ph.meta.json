@@ -1,0 +1,45 @@
+{
+  "id": "motor-1ph",
+  "name": "Motor Monofásico (U1-U2-Z1-Z2-PE)",
+  "category": "motor_1ph",
+  "dinWidthMm": 0,
+  "powerLossW": 0,
+  "thermalZone": "bottom_terminals",
+  "pins": [
+    {
+      "id": "U1",
+      "label": "U1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "U2",
+      "label": "U2",
+      "x": 30,
+      "y": 0,
+      "type": "neutral"
+    },
+    {
+      "id": "Z1",
+      "label": "Z1",
+      "x": 50,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "Z2",
+      "label": "Z2",
+      "x": 70,
+      "y": 0,
+      "type": "neutral"
+    },
+    {
+      "id": "PE",
+      "label": "PE",
+      "x": 40,
+      "y": 80,
+      "type": "pe"
+    }
+  ]
+}

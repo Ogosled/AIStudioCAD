@@ -1,0 +1,65 @@
+import type { CircuitTemplate } from './templateTypes';
+
+export const circuit02Reversing: CircuitTemplate = {
+  id: '02-inversion-giro',
+  title: '2) Inversión de Giro Trifásica con Enclavamiento Eléctrico',
+  subtitle: 'Fuerza: KM1 (CW) y KM2 (CCW) + F1 | Mando: Q2 → F1(95-96) → S_EMG → S0 → S1/S2 con NC(21-22) cruzados → N',
+  netlist: {
+    name: '02-inversion-giro',
+    description: 'Inversión de marcha con protección Q2, parada de emergencia, enclavamiento cruzado entre contactores y pilotos H1/H2/H3',
+    nodes: [
+      { id: 'src', tag: 'RED_3F', category: 'power_source_ac', symbolId: 'power-source-3ph', state: {}, dinWidthMm: 0, powerLossW: 0, thermalZone: 'top_incoming', x: 140, y: 20 },
+      { id: 'qm1', tag: 'Q1', category: 'motor_breaker_qm', symbolId: 'motor-breaker-qm', state: { closed: true, irAmps: 12 }, dinWidthMm: 45, powerLossW: 5.5, thermalZone: 'protection', x: 140, y: 120 },
+      { id: 'km1', tag: 'KM1', category: 'contactor', symbolId: 'contactor-3p', state: { energized: false, mainContactsClosed: false }, dinWidthMm: 45, powerLossW: 4.5, thermalZone: 'power_switching', x: 140, y: 240 },
+      { id: 'km2', tag: 'KM2', category: 'contactor', symbolId: 'contactor-3p', state: { energized: false, mainContactsClosed: false }, dinWidthMm: 45, powerLossW: 4.5, thermalZone: 'power_switching', x: 270, y: 240 },
+      { id: 'f1', tag: 'F1', category: 'thermal_relay', symbolId: 'thermal-relay', state: { tripped: false, overload: false, irAmps: 10.0, tripThresholdJ: 10 }, dinWidthMm: 45, powerLossW: 3.5, thermalZone: 'power_switching', mountType: 'coupled_to_parent', x: 140, y: 360 },
+      { id: 'm1', tag: 'M1', category: 'motor_3ph', symbolId: 'motor-3ph-3t', state: { running: false, nominalCurrentA: 10.0, powerKw: 4.5, voltageV: 380, nominalRpm: 1450 }, ratedCurrentA: 10.0, dinWidthMm: 0, powerLossW: 0, thermalZone: 'bottom_terminals', mountType: 'field_external', x: 140, y: 480 },
+      // Circuito de Mando
+      { id: 'l_ctrl', tag: 'L1', category: 'power_source_ac', symbolId: 'power-line-l', state: {}, dinWidthMm: 0, powerLossW: 0, thermalZone: 'top_incoming', x: 540, y: 20 },
+      { id: 'q2', tag: 'Q2', category: 'mcb_1p', symbolId: 'mcb-1p', state: { closed: true, irAmps: 6 }, dinWidthMm: 18, powerLossW: 1.5, thermalZone: 'protection', x: 550, y: 75 },
+      { id: 'f1_nc', tag: 'F1', linkedTag: 'F1', category: 'thermal_relay', symbolId: 'thermal-contact-nc', state: { type: 'NC', closed: true, tripped: false }, dinWidthMm: 0, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 540, y: 160 },
+      { id: 's_emg', tag: 'S_EMG', category: 'emergency_stop', symbolId: 'emergency-stop', state: { type: 'NC', pressed: false, closed: true }, dinWidthMm: 22, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'panel_door', x: 540, y: 225 },
+      { id: 's0', tag: 'S0', category: 'pushbutton_nc', symbolId: 'pushbutton-nc', state: { type: 'NC', pressed: false, closed: true }, dinWidthMm: 22, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'panel_door', x: 540, y: 290 },
+      // Rama Horario (KM1)
+      { id: 's1', tag: 'S1', category: 'pushbutton_no', symbolId: 'pushbutton-no', state: { type: 'NO', pressed: false, closed: false }, dinWidthMm: 22, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'panel_door', x: 540, y: 355 },
+      { id: 'km1_aux', tag: 'KM1', linkedTag: 'KM1', category: 'auxiliary_relay', symbolId: 'aux-contact-no', state: { type: 'NO', closed: false }, dinWidthMm: 9, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 610, y: 355 },
+      { id: 'km2_nc', tag: 'KM2', linkedTag: 'KM2', category: 'auxiliary_relay', symbolId: 'aux-contact-nc', state: { type: 'NC', closed: true }, dinWidthMm: 9, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 540, y: 420 },
+      { id: 'km1_coil', tag: 'KM1', linkedTag: 'KM1', category: 'contactor', symbolId: 'coil-a1-a2', state: { energized: false }, dinWidthMm: 0, powerLossW: 2.0, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 540, y: 485 },
+      { id: 'h1', tag: 'H1', category: 'pilot_light', symbolId: 'pilot-light', state: { color: 'green', lit: false }, dinWidthMm: 22, powerLossW: 0.5, thermalZone: 'control_logic', mountType: 'panel_door', x: 610, y: 485 },
+      // Rama Antihorario (KM2)
+      { id: 's2', tag: 'S2', category: 'pushbutton_no', symbolId: 'pushbutton-no', state: { type: 'NO', pressed: false, closed: false }, dinWidthMm: 22, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'panel_door', x: 690, y: 355 },
+      { id: 'km2_aux', tag: 'KM2', linkedTag: 'KM2', category: 'auxiliary_relay', symbolId: 'aux-contact-no', state: { type: 'NO', closed: false }, dinWidthMm: 9, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 760, y: 355 },
+      { id: 'km1_nc', tag: 'KM1', linkedTag: 'KM1', category: 'auxiliary_relay', symbolId: 'aux-contact-nc', state: { type: 'NC', closed: true }, dinWidthMm: 9, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 690, y: 420 },
+      { id: 'km2_coil', tag: 'KM2', linkedTag: 'KM2', category: 'contactor', symbolId: 'coil-a1-a2', state: { energized: false }, dinWidthMm: 0, powerLossW: 2.0, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 690, y: 485 },
+      { id: 'h2', tag: 'H2', category: 'pilot_light', symbolId: 'pilot-light', state: { color: 'green', lit: false }, dinWidthMm: 22, powerLossW: 0.5, thermalZone: 'control_logic', mountType: 'panel_door', x: 760, y: 485 },
+      // Rama Falla Térmica
+      { id: 'f1_no', tag: 'F1', linkedTag: 'F1', category: 'thermal_relay', symbolId: 'thermal-contact-no', state: { type: 'NO', closed: false }, dinWidthMm: 0, powerLossW: 0.1, thermalZone: 'control_logic', mountType: 'coupled_to_parent', x: 840, y: 160 },
+      { id: 'h3', tag: 'H3', category: 'pilot_light', symbolId: 'pilot-light', state: { color: 'red', lit: false }, dinWidthMm: 22, powerLossW: 0.5, thermalZone: 'control_logic', mountType: 'panel_door', x: 840, y: 485 },
+      { id: 'n_ctrl', tag: 'N', category: 'power_source_ac', symbolId: 'power-line-n', state: {}, dinWidthMm: 0, powerLossW: 0, thermalZone: 'bottom_terminals', x: 540, y: 550 },
+    ],
+    wires: [
+      { fromNode: 'src', fromPin: 'L1', toNode: 'qm1', toPin: '1' }, { fromNode: 'src', fromPin: 'L2', toNode: 'qm1', toPin: '3' }, { fromNode: 'src', fromPin: 'L3', toNode: 'qm1', toPin: '5' },
+      { fromNode: 'qm1', fromPin: '2', toNode: 'km1', toPin: '1' }, { fromNode: 'qm1', fromPin: '4', toNode: 'km1', toPin: '3' }, { fromNode: 'qm1', fromPin: '6', toNode: 'km1', toPin: '5' },
+      { fromNode: 'qm1', fromPin: '2', toNode: 'km2', toPin: '1' }, { fromNode: 'qm1', fromPin: '4', toNode: 'km2', toPin: '3' }, { fromNode: 'qm1', fromPin: '6', toNode: 'km2', toPin: '5' },
+      { fromNode: 'km1', fromPin: '2', toNode: 'f1', toPin: '1' }, { fromNode: 'km1', fromPin: '4', toNode: 'f1', toPin: '3' }, { fromNode: 'km1', fromPin: '6', toNode: 'f1', toPin: '5' },
+      { fromNode: 'km2', fromPin: '2', toNode: 'f1', toPin: '5' }, { fromNode: 'km2', fromPin: '4', toNode: 'f1', toPin: '3' }, { fromNode: 'km2', fromPin: '6', toNode: 'f1', toPin: '1' },
+      { fromNode: 'f1', fromPin: '2', toNode: 'm1', toPin: 'U1' }, { fromNode: 'f1', fromPin: '4', toNode: 'm1', toPin: 'V1' }, { fromNode: 'f1', fromPin: '6', toNode: 'm1', toPin: 'W1' },
+      { fromNode: 'src', fromPin: 'PE', toNode: 'm1', toPin: 'PE' },
+      // Mando
+      { fromNode: 'l_ctrl', fromPin: 'L1', toNode: 'q2', toPin: '1' },
+      { fromNode: 'q2', fromPin: '2', toNode: 'f1_nc', toPin: '95' }, { fromNode: 'q2', fromPin: '2', toNode: 'f1_no', toPin: '97' },
+      { fromNode: 'f1_nc', fromPin: '96', toNode: 's_emg', toPin: '1' },
+      { fromNode: 's_emg', fromPin: '2', toNode: 's0', toPin: '1' },
+      { fromNode: 's0', fromPin: '2', toNode: 's1', toPin: '3' }, { fromNode: 's0', fromPin: '2', toNode: 'km1_aux', toPin: '13' },
+      { fromNode: 's0', fromPin: '2', toNode: 's2', toPin: '3' }, { fromNode: 's0', fromPin: '2', toNode: 'km2_aux', toPin: '13' },
+      { fromNode: 's1', fromPin: '4', toNode: 'km2_nc', toPin: '21' }, { fromNode: 'km1_aux', fromPin: '14', toNode: 'km2_nc', toPin: '21' },
+      { fromNode: 'km2_nc', fromPin: '22', toNode: 'km1_coil', toPin: 'A1' }, { fromNode: 'km1_coil', fromPin: 'A1', toNode: 'h1', toPin: 'X1' },
+      { fromNode: 's2', fromPin: '4', toNode: 'km1_nc', toPin: '21' }, { fromNode: 'km2_aux', fromPin: '14', toNode: 'km1_nc', toPin: '21' },
+      { fromNode: 'km1_nc', fromPin: '22', toNode: 'km2_coil', toPin: 'A1' }, { fromNode: 'km2_coil', fromPin: 'A1', toNode: 'h2', toPin: 'X1' },
+      { fromNode: 'f1_no', fromPin: '98', toNode: 'h3', toPin: 'X1' },
+      { fromNode: 'km1_coil', fromPin: 'A2', toNode: 'n_ctrl', toPin: 'N' }, { fromNode: 'km2_coil', fromPin: 'A2', toNode: 'n_ctrl', toPin: 'N' },
+      { fromNode: 'h1', fromPin: 'X2', toNode: 'n_ctrl', toPin: 'N' }, { fromNode: 'h2', fromPin: 'X2', toNode: 'n_ctrl', toPin: 'N' },
+      { fromNode: 'h3', fromPin: 'X2', toNode: 'n_ctrl', toPin: 'N' },
+    ],
+  },
+};

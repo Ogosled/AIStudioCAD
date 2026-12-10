@@ -1,0 +1,38 @@
+{
+  "id": "limit-switch",
+  "name": "Final de Carrera (13-14 NA / 21-22 NC)",
+  "category": "limit_switch",
+  "dinWidthMm": 0,
+  "powerLossW": 0.1,
+  "thermalZone": "bottom_terminals",
+  "pins": [
+    {
+      "id": "13",
+      "label": "13",
+      "x": 10,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "14",
+      "label": "14",
+      "x": 10,
+      "y": 60,
+      "type": "control"
+    },
+    {
+      "id": "21",
+      "label": "21",
+      "x": 50,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "22",
+      "label": "22",
+      "x": 50,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

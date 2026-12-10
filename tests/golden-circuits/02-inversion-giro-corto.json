@@ -1,0 +1,61 @@
+{
+  "name": "02-inversion-giro-corto",
+  "description": "Inversión de giro trifásica forzando KM1 y KM2 activos al mismo tiempo para testear detección de cortocircuito entre L1 y L3",
+  "expectedFault": {
+    "type": "SHORT_CIRCUIT",
+    "phases": ["L1", "L3"],
+    "atNodes": ["m1", "km1", "km2"]
+  },
+  "nodes": [
+    {
+      "id": "qm1",
+      "tag": "QM1",
+      "category": "breaker",
+      "state": { "closed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 5.0,
+      "thermalZone": "protection"
+    },
+    {
+      "id": "km1",
+      "tag": "KM1",
+      "category": "contactor",
+      "state": { "energized": true, "mainContactsClosed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "km2",
+      "tag": "KM2",
+      "category": "contactor",
+      "state": { "energized": true, "mainContactsClosed": true },
+      "dinWidthMm": 45,
+      "powerLossW": 4.5,
+      "thermalZone": "power_switching"
+    },
+    {
+      "id": "m1",
+      "tag": "M1",
+      "category": "motor_3ph",
+      "state": { "running": false },
+      "dinWidthMm": 0,
+      "powerLossW": 180.0,
+      "thermalZone": "bottom_terminals"
+    }
+  ],
+  "wires": [
+    { "fromNode": "qm1", "fromPin": "2", "toNode": "km1", "toPin": "1" },
+    { "fromNode": "qm1", "fromPin": "4", "toNode": "km1", "toPin": "3" },
+    { "fromNode": "qm1", "fromPin": "6", "toNode": "km1", "toPin": "5" },
+    { "fromNode": "qm1", "fromPin": "2", "toNode": "km2", "toPin": "1" },
+    { "fromNode": "qm1", "fromPin": "4", "toNode": "km2", "toPin": "3" },
+    { "fromNode": "qm1", "fromPin": "6", "toNode": "km2", "toPin": "5" },
+    { "fromNode": "km1", "fromPin": "2", "toNode": "m1", "toPin": "U1" },
+    { "fromNode": "km1", "fromPin": "4", "toNode": "m1", "toPin": "V1" },
+    { "fromNode": "km1", "fromPin": "6", "toNode": "m1", "toPin": "W1" },
+    { "fromNode": "km2", "fromPin": "2", "toNode": "m1", "toPin": "W1" },
+    { "fromNode": "km2", "fromPin": "4", "toNode": "m1", "toPin": "V1" },
+    { "fromNode": "km2", "fromPin": "6", "toNode": "m1", "toPin": "U1" }
+  ]
+}

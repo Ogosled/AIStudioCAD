@@ -1,0 +1,45 @@
+{
+  "id": "power-source-3ph",
+  "name": "Alimentación Trifásica L1-L2-L3-N-PE",
+  "category": "power_source_ac",
+  "dinWidthMm": 0,
+  "powerLossW": 0,
+  "thermalZone": "top_incoming",
+  "pins": [
+    {
+      "id": "L1",
+      "label": "L1",
+      "x": 10,
+      "y": 40,
+      "type": "power"
+    },
+    {
+      "id": "L2",
+      "label": "L2",
+      "x": 30,
+      "y": 40,
+      "type": "power"
+    },
+    {
+      "id": "L3",
+      "label": "L3",
+      "x": 50,
+      "y": 40,
+      "type": "power"
+    },
+    {
+      "id": "N",
+      "label": "N",
+      "x": 70,
+      "y": 40,
+      "type": "neutral"
+    },
+    {
+      "id": "PE",
+      "label": "PE",
+      "x": 90,
+      "y": 40,
+      "type": "pe"
+    }
+  ]
+}

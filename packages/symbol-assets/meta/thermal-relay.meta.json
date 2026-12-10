@@ -1,0 +1,80 @@
+{
+  "id": "thermal-relay",
+  "name": "Relé Térmico de Sobrecarga (Fuerza + 95/96 + 97/98)",
+  "category": "thermal_relay",
+  "dinWidthMm": 45,
+  "powerLossW": 5.5,
+  "thermalZone": "power_switching",
+  "pins": [
+    {
+      "id": "1",
+      "label": "1/L1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "2",
+      "label": "2/T1",
+      "x": 10,
+      "y": 80,
+      "type": "power"
+    },
+    {
+      "id": "3",
+      "label": "3/L2",
+      "x": 30,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "4",
+      "label": "4/T2",
+      "x": 30,
+      "y": 80,
+      "type": "power"
+    },
+    {
+      "id": "5",
+      "label": "5/L3",
+      "x": 50,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "6",
+      "label": "6/T3",
+      "x": 50,
+      "y": 80,
+      "type": "power"
+    },
+    {
+      "id": "95",
+      "label": "95(NC)",
+      "x": 70,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "96",
+      "label": "96(NC)",
+      "x": 70,
+      "y": 80,
+      "type": "control"
+    },
+    {
+      "id": "97",
+      "label": "97(NA)",
+      "x": 90,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "98",
+      "label": "98(NA)",
+      "x": 90,
+      "y": 80,
+      "type": "control"
+    }
+  ]
+}

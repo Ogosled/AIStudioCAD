@@ -1,0 +1,38 @@
+{
+  "id": "motor-dc",
+  "name": "Motor CC (A1-A2, E1-E2)",
+  "category": "motor_dc",
+  "dinWidthMm": 0,
+  "powerLossW": 0,
+  "thermalZone": "bottom_terminals",
+  "pins": [
+    {
+      "id": "A1",
+      "label": "A1",
+      "x": 10,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "x": 30,
+      "y": 0,
+      "type": "power"
+    },
+    {
+      "id": "E1",
+      "label": "E1",
+      "x": 50,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "E2",
+      "label": "E2",
+      "x": 70,
+      "y": 0,
+      "type": "control"
+    }
+  ]
+}

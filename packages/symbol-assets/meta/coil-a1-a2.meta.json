@@ -1,0 +1,24 @@
+{
+  "id": "coil-a1-a2",
+  "name": "Bobina de Contactor / Relé (A1-A2)",
+  "category": "contactor",
+  "dinWidthMm": 0,
+  "powerLossW": 2.5,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "A1",
+      "label": "A1",
+      "x": 20,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "x": 20,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}

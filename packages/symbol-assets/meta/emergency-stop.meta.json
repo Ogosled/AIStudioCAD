@@ -1,0 +1,24 @@
+{
+  "id": "emergency-stop",
+  "name": "Parada de Emergencia NC (1-2)",
+  "category": "emergency_stop",
+  "dinWidthMm": 40,
+  "powerLossW": 0.1,
+  "thermalZone": "control_logic",
+  "pins": [
+    {
+      "id": "1",
+      "label": "1",
+      "x": 20,
+      "y": 0,
+      "type": "control"
+    },
+    {
+      "id": "2",
+      "label": "2",
+      "x": 20,
+      "y": 60,
+      "type": "control"
+    }
+  ]
+}
