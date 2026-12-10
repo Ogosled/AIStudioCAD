@@ -1,9 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  Zap,
-  CircuitBoard,
-  LayoutGrid,
-  Database,
+  ChevronLeft,
   Download,
   Upload,
   Save,
@@ -12,10 +9,7 @@ import {
   Moon,
   AlertTriangle,
   FileText,
-  MoreVertical,
-  Home,
-  Calculator,
-  Lightbulb,
+  MoreHorizontal,
   Trash2,
   BookmarkPlus,
   FolderOpen,
@@ -60,17 +54,17 @@ export const TopBar: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
   useDismissiblePopover('topbar-more', moreOpen, () => setMoreOpen(false), moreRef);
 
-  const autoTabs: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'schematic', label: 'Esquema', icon: <CircuitBoard className="w-4 h-4" /> },
-    { id: 'panel2d', label: 'Tablero 2D', icon: <LayoutGrid className="w-4 h-4" /> },
-    { id: 'docs_catalog', label: 'BOM / Catálogo', icon: <Database className="w-4 h-4" /> },
-    { id: 'calc_aea', label: 'Cálculo AEA', icon: <Calculator className="w-4 h-4" /> },
+  const autoTabs: { id: WorkspaceTab; label: string }[] = [
+    { id: 'schematic', label: 'Esquema' },
+    { id: 'panel2d', label: 'Tablero 2D' },
+    { id: 'docs_catalog', label: 'BOM / Catálogo' },
+    { id: 'calc_aea', label: 'Cálculo AEA' },
   ];
 
-  const lightTabs: { id: LightingTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'studio3d', label: 'Escena 3D', icon: <Lightbulb className="w-4 h-4" /> },
-    { id: 'calc_aea', label: 'Cálculo AEA', icon: <Calculator className="w-4 h-4" /> },
-    { id: 'report_plan', label: 'Memoria y Planos', icon: <FileText className="w-4 h-4" /> },
+  const lightTabs: { id: LightingTab; label: string }[] = [
+    { id: 'studio3d', label: 'Escena 3D' },
+    { id: 'calc_aea', label: 'Cálculo AEA' },
+    { id: 'report_plan', label: 'Memoria y Planos' },
   ];
 
   const handleDownloadProject = () => {
@@ -127,80 +121,97 @@ export const TopBar: React.FC = () => {
   const curMod = SUITE_MODULES.find((m) => m.id === activeModule) || SUITE_MODULES[0];
   const isDocsActive = activeTab === 'docs_catalog' || activeTab === 'terminals_bom' || activeTab === 'symbols';
 
+  const segmentedShellCls = isDark
+    ? 'bg-white/[0.08] p-0.5 rounded-full border border-white/[0.06]'
+    : 'bg-black/[0.05] p-0.5 rounded-full';
+
+  const segmentedActiveCls = isDark
+    ? 'bg-[#2C2C2E] text-white shadow-sm'
+    : 'bg-white text-[#1D1D1F] shadow-sm';
+
+  const segmentedIdleCls = isDark
+    ? 'text-white/65 hover:text-white'
+    : 'text-[#1D1D1F]/65 hover:text-[#1D1D1F]';
+
+  const iconBtnCls = isDark
+    ? 'w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] transition-colors touch-manipulation'
+    : 'w-8 h-8 rounded-full flex items-center justify-center text-[#1D1D1F]/75 hover:text-[#1D1D1F] hover:bg-black/[0.05] transition-colors touch-manipulation';
+
+  const menuItemCls = isDark
+    ? 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[12px] text-white/85 hover:bg-white/[0.08] transition-colors'
+    : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[12px] text-[#1D1D1F]/85 hover:bg-black/[0.05] transition-colors';
+
   return (
     <header
-      className={`flex items-center justify-between gap-1.5 px-2 sm:px-3 min-h-[46px] py-1 border-b text-xs select-none shrink-0 z-30 relative ${
-        isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-300 text-slate-900'
+      className={`flex items-center justify-between gap-2 px-3 sm:px-5 h-[52px] border-b backdrop-blur-xl text-xs select-none shrink-0 z-30 relative transition-colors ${
+        isDark
+          ? 'bg-black/85 border-white/[0.08] text-[#F5F5F7]'
+          : 'bg-white/85 border-black/[0.06] text-[#1D1D1F]'
       }`}
     >
       <input ref={fileRef} type="file" accept=".cadproj,.json,application/json" className="hidden" onChange={onFile} />
 
-      {/* Botón Inicio + Etiqueta de Módulo Activo + Plantilla */}
-      <div className="flex items-center gap-1.5 min-w-0">
+      {/* Zona Izquierda: < Inicio + Selector de circuito en Automatización */}
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={() => { setMoreOpen(false); setActiveModule('home'); }}
           title="Volver a la página de Inicio"
-          className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border font-bold tracking-tight transition touch-manipulation shrink-0 ${
-            isDark ? 'bg-slate-800 border-slate-700 hover:bg-slate-700 text-white' : 'bg-slate-100 border-slate-300 hover:bg-slate-200 text-slate-900'
+          className={`inline-flex items-center gap-0.5 py-1.5 px-2 -ml-1.5 rounded-full text-[13px] font-medium tracking-[-0.01em] transition-colors touch-manipulation shrink-0 ${
+            isDark
+              ? 'text-white/80 hover:text-white hover:bg-white/[0.07]'
+              : 'text-[#1D1D1F]/80 hover:text-[#1D1D1F] hover:bg-black/[0.05]'
           }`}
         >
-          <Home className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="hidden sm:inline">Inicio</span>
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span>Inicio</span>
         </button>
 
-        <div
-          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border font-bold tracking-tight truncate ${
-            isDark ? 'bg-slate-950/70 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-          }`}
-        >
-          {activeModule === 'lighting' ? (
-            <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          ) : activeModule === 'sizing' ? (
-            <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          ) : (
-            <Zap className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          )}
-          <span className="truncate max-w-[115px] sm:max-w-[175px]">{curMod.shortName}</span>
-        </div>
-
         {activeModule === 'automation' && (
-          <select
-            aria-label="Cargar Circuito Base"
-            value={activeTemplateId}
-            onChange={(e) => loadTemplate(e.target.value)}
-            className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium truncate max-w-[125px] sm:max-w-[220px] ${
-              isDark ? 'bg-slate-800 border-slate-700 text-amber-300' : 'bg-slate-50 border-slate-300 text-slate-800'
-            }`}
-          >
-            {BUILTIN_CIRCUITS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
-            ))}
-          </select>
+          <>
+            <span className={`hidden sm:block h-4 w-px ${isDark ? 'bg-white/[0.12]' : 'bg-black/[0.10]'}`} aria-hidden="true" />
+            <select
+              aria-label="Cargar Circuito Base"
+              value={activeTemplateId}
+              onChange={(e) => loadTemplate(e.target.value)}
+              className={`px-2.5 py-1 rounded-full text-[12px] font-medium truncate max-w-[140px] sm:max-w-[210px] outline-none transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-white/[0.07] hover:bg-white/[0.11] text-white/90 border border-white/[0.08]'
+                  : 'bg-[#F5F5F7] hover:bg-[#EBEBF0] text-[#1D1D1F] border border-transparent'
+              }`}
+            >
+              {BUILTIN_CIRCUITS.map((t) => (
+                <option key={t.id} value={t.id} className={isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+
+        {activeModule === 'sizing' && (
+          <span className={`md:hidden text-[13px] font-semibold tracking-[-0.015em] truncate ${isDark ? 'text-white' : 'text-[#1D1D1F]'}`}>
+            {curMod.shortName}
+          </span>
         )}
       </div>
 
-      {/* Pestañas limpias en Desktop según módulo */}
+      {/* Zona Central: Control Segmentado estilo macOS / Título centrado en Cálculo AEA */}
       {activeModule === 'automation' && (
-        <nav className="hidden md:flex items-center gap-1">
+        <nav aria-label="Vistas de Automatización" className={`hidden md:flex items-center gap-0.5 ${segmentedShellCls}`}>
           {autoTabs.map((t, idx) => {
             const active = t.id === 'docs_catalog' ? isDocsActive : activeTab === t.id;
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                  active
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : isDark
-                    ? 'text-slate-300 hover:bg-slate-800'
-                    : 'text-slate-700 hover:bg-slate-100'
+                className={`px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[-0.01em] whitespace-nowrap transition-all ${
+                  active ? segmentedActiveCls : segmentedIdleCls
                 }`}
               >
-                {t.icon}
-                <span>{idx + 1}. {t.label}</span>
+                <span className="opacity-45 mr-1 text-[11px]">{idx + 1}.</span>
+                {t.label}
               </button>
             );
           })}
@@ -208,62 +219,91 @@ export const TopBar: React.FC = () => {
       )}
 
       {activeModule === 'lighting' && (
-        <nav className="hidden md:flex items-center gap-1">
+        <nav aria-label="Vistas de Luminotecnia" className={`hidden md:flex items-center gap-0.5 ${segmentedShellCls}`}>
           {lightTabs.map((t, idx) => {
             const active = lightingTab === t.id;
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setLightingTab(t.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                  active
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : isDark
-                    ? 'text-slate-300 hover:bg-slate-800'
-                    : 'text-slate-700 hover:bg-slate-100'
+                className={`px-4 py-1 rounded-full text-[12.5px] font-medium tracking-[-0.01em] whitespace-nowrap transition-all ${
+                  active ? segmentedActiveCls : segmentedIdleCls
                 }`}
               >
-                {t.icon}
-                <span>{idx + 1}. {t.label}</span>
+                <span className="sr-only">{idx + 1}. </span>
+                {t.label}
               </button>
             );
           })}
         </nav>
       )}
 
-      {/* Acciones Esenciales por Módulo + Menú Universal de Proyecto */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {activeModule === 'automation' ? (
-          <>
-            {simResult.faults.length > 0 && (
-              <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-600/20 border border-red-500 text-red-400 font-semibold text-[10px]">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{simResult.hasShortCircuit ? 'CORTO' : 'FALLA'}</span>
-              </span>
-            )}
+      {activeModule === 'sizing' && (
+        <div className="hidden md:block text-[14px] font-semibold tracking-[-0.02em] whitespace-nowrap">
+          Cálculo Eléctrico AEA
+        </div>
+      )}
 
-            <button
-              onClick={() => setBlueprintMode(activeTab === 'panel2d' ? 'panel' : activeTab === 'schematic' ? 'schematic' : 'both')}
-              title="Exportar Planos IRAM A3 en PDF"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-sm touch-manipulation"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Planos PDF</span>
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={isDark ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition touch-manipulation ${
-              isDark ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200' : 'border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800'
+      {/* Zona Derecha: Acción principal discreta + Switch Sol/Luna + Menú de proyecto */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {activeModule === 'automation' && simResult.faults.length > 0 && (
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+              isDark ? 'bg-[#FF453A]/15 text-[#FF453A]' : 'bg-[#FF3B30]/10 text-[#D70015]'
             }`}
           >
-            {isDark ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
-            <span className="hidden sm:inline">{isDark ? 'Claro' : 'Oscuro'}</span>
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{simResult.hasShortCircuit ? 'Cortocircuito' : 'Falla'}</span>
+          </span>
+        )}
+
+        {activeModule === 'automation' && (
+          <button
+            type="button"
+            onClick={() => setBlueprintMode(activeTab === 'panel2d' ? 'panel' : activeTab === 'schematic' ? 'schematic' : 'both')}
+            title="Exportar Planos IRAM A3 en PDF"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors touch-manipulation whitespace-nowrap ${
+              isDark
+                ? 'bg-[#0A84FF] hover:bg-[#2997FF] text-white'
+                : 'bg-[#0066CC] hover:bg-[#0055B3] text-white'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Planos PDF</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={isDark ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'}
+          aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          className={`inline-flex items-center p-0.5 rounded-full border transition-colors touch-manipulation ${
+            isDark
+              ? 'bg-white/[0.08] border-white/[0.10]'
+              : 'bg-black/[0.05] border-black/[0.06]'
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+              !isDark
+                ? 'bg-white text-[#1D1D1F] shadow-sm'
+                : 'text-white/45'
+            }`}
+          >
+            <Sun className="w-3.5 h-3.5" />
+          </span>
+          <span
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+              isDark
+                ? 'bg-[#2C2C2E] text-white shadow-sm'
+                : 'text-[#1D1D1F]/45'
+            }`}
+          >
+            <Moon className="w-3.5 h-3.5" />
+          </span>
+        </button>
 
         <div ref={moreRef} className="relative">
           <button
@@ -271,69 +311,78 @@ export const TopBar: React.FC = () => {
             onClick={() => setMoreOpen((v) => !v)}
             title="Más acciones (Proyecto, DXF, Biblioteca, Tema)"
             aria-label="Más acciones de proyecto"
-            className={`p-1.5 rounded-lg border touch-manipulation ${
-              isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'
-            }`}
+            className={iconBtnCls}
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreHorizontal className="w-4 h-4" />
           </button>
 
           {moreOpen && (
             <div
-              className={`absolute right-0 top-full mt-1 w-64 rounded-xl border shadow-2xl p-1.5 space-y-1 z-50 text-xs ${
-                isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-300 text-slate-900'
+              className={`absolute right-0 top-full mt-2 w-64 rounded-2xl border backdrop-blur-xl p-1.5 space-y-0.5 z-50 ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 border-white/[0.12] text-[#F5F5F7] shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
+                  : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_16px_44px_rgba(0,0,0,0.12)]'
               }`}
             >
               <button
+                type="button"
                 onClick={() => {
                   localStorage.setItem(LS_KEY, exportProjectJson());
                   showToast('Proyecto guardado en navegador', 'success');
                   setMoreOpen(false);
                 }}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                className={menuItemCls}
               >
-                <Save className="w-3.5 h-3.5 text-emerald-400" /> Guardar en navegador
+                <Save className="w-3.5 h-3.5 opacity-70" /> Guardar en navegador
               </button>
               <button
+                type="button"
                 onClick={() => fileRef.current?.click()}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                className={menuItemCls}
               >
-                <Upload className="w-3.5 h-3.5 text-sky-400" /> Abrir .cadproj
+                <Upload className="w-3.5 h-3.5 opacity-70" /> Abrir .cadproj
               </button>
               <button
+                type="button"
                 onClick={handleDownloadProject}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                className={menuItemCls}
               >
-                <Download className="w-3.5 h-3.5 text-amber-400" /> Descargar .cadproj
+                <Download className="w-3.5 h-3.5 opacity-70" /> Descargar .cadproj
               </button>
               {activeModule === 'automation' && (
                 <button
+                  type="button"
                   onClick={() => void handleDownloadDxf()}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                  className={menuItemCls}
                 >
-                  <Download className="w-3.5 h-3.5 text-emerald-400" /> Exportar AutoCAD .DXF
+                  <Download className="w-3.5 h-3.5 opacity-70" /> Exportar AutoCAD .DXF
                 </button>
               )}
               <button
+                type="button"
                 onClick={shareLink}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                className={menuItemCls}
               >
-                <Link2 className="w-3.5 h-3.5 text-purple-400" /> Compartir enlace
+                <Link2 className="w-3.5 h-3.5 opacity-70" /> Compartir enlace
               </button>
-              <div className={`my-1 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`} />
-              <div className="px-1.5 py-1 space-y-1.5">
-                <div className={`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+
+              <div className={`my-1.5 border-t ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`} />
+
+              <div className="px-2 py-1 space-y-1.5">
+                <div className={`text-[11px] font-medium ${isDark ? 'text-white/50' : 'text-[#1D1D1F]/50'}`}>
                   Biblioteca local ({savedProjects.length})
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="text"
                     aria-label="Nombre para biblioteca"
-                    placeholder="Nombre proyecto..."
+                    placeholder="Nombre del proyecto..."
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
-                    className={`flex-1 min-w-0 px-2 py-1 rounded border text-[11px] ${
-                      isDark ? 'bg-slate-800 border-slate-700 text-white placeholder:text-slate-500' : 'bg-slate-50 border-slate-300 text-slate-900'
+                    className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border text-[11.5px] outline-none ${
+                      isDark
+                        ? 'bg-black/40 border-white/[0.12] text-white placeholder:text-white/35 focus:border-[#0A84FF]'
+                        : 'bg-[#F5F5F7] border-black/[0.08] text-[#1D1D1F] placeholder:text-black/35 focus:border-[#0066CC]'
                     }`}
                   />
                   <button
@@ -344,10 +393,12 @@ export const TopBar: React.FC = () => {
                       setLibraryName('');
                       showToast(`Guardado en biblioteca: ${saved.name}`, 'success');
                     }}
-                    className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] flex items-center gap-1 shrink-0"
+                    className={`p-1.5 rounded-xl text-white shrink-0 transition-colors ${
+                      isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+                    }`}
                     title="Guardar proyecto actual en biblioteca"
                   >
-                    <BookmarkPlus className="w-3 h-3" />
+                    <BookmarkPlus className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 {savedProjects.length > 0 && (
@@ -355,8 +406,8 @@ export const TopBar: React.FC = () => {
                     {savedProjects.map((proj) => (
                       <div
                         key={proj.id}
-                        className={`flex items-center justify-between gap-1 px-1.5 py-1 rounded border text-[11px] ${
-                          isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'
+                        className={`flex items-center justify-between gap-1 px-2 py-1 rounded-xl text-[11.5px] ${
+                          isDark ? 'bg-white/[0.05]' : 'bg-[#F5F5F7]'
                         }`}
                       >
                         <button
@@ -366,10 +417,10 @@ export const TopBar: React.FC = () => {
                             showToast(`Proyecto cargado: ${proj.name}`, 'info');
                             setMoreOpen(false);
                           }}
-                          className="flex-1 min-w-0 text-left flex items-center gap-1.5 truncate font-medium hover:text-sky-400"
+                          className="flex-1 min-w-0 text-left flex items-center gap-1.5 truncate font-medium hover:text-[#0066CC] dark:hover:text-[#2997FF]"
                           title={`Abrir ${proj.name}`}
                         >
-                          <FolderOpen className="w-3 h-3 text-amber-400 shrink-0" />
+                          <FolderOpen className="w-3 h-3 opacity-60 shrink-0" />
                           <span className="truncate">{proj.name}</span>
                         </button>
                         <button
@@ -379,7 +430,7 @@ export const TopBar: React.FC = () => {
                             deleteProjectFromLibrary(proj.id);
                             showToast(`Eliminado: ${proj.name}`, 'info');
                           }}
-                          className="p-0.5 text-rose-400 hover:text-rose-300 shrink-0"
+                          className="p-0.5 opacity-60 hover:opacity-100 hover:text-[#FF453A] shrink-0"
                           title="Eliminar de biblioteca"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -389,12 +440,14 @@ export const TopBar: React.FC = () => {
                   </div>
                 )}
               </div>
-              <div className={`my-1 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`} />
+
+              <div className={`my-1.5 border-t ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`} />
               <button
+                type="button"
                 onClick={() => { toggleTheme(); setMoreOpen(false); }}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                className={menuItemCls}
               >
-                {isDark ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
+                {isDark ? <Sun className="w-3.5 h-3.5 opacity-70" /> : <Moon className="w-3.5 h-3.5 opacity-70" />}
                 {isDark ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'}
               </button>
             </div>

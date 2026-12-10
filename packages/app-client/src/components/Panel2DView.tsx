@@ -62,7 +62,6 @@ export const Panel2DView: React.FC = () => {
     }
   };
 
-  // Zoom continuo con rueda del mouse centrado en el cursor (non-passive)
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
@@ -171,22 +170,44 @@ export const Panel2DView: React.FC = () => {
     pinchStateRef.current = null;
   };
 
+  const selectCls = isDark
+    ? 'h-7 px-2.5 rounded-full bg-[#1C1C1E] border border-white/[0.10] text-[#F5F5F7] font-medium text-[11px] outline-none focus:border-[#0A84FF]'
+    : 'h-7 px-2.5 rounded-full bg-white border border-black/[0.08] text-[#1D1D1F] font-medium text-[11px] outline-none focus:border-[#0066CC]';
+
+  const subtleBtn = isDark
+    ? 'h-7 px-2.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[#E5E5EA] hover:bg-white/[0.12] font-medium text-[11px] transition-colors'
+    : 'h-7 px-2.5 rounded-full bg-white border border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.04] font-medium text-[11px] transition-colors';
+
+  const activeBtn = isDark
+    ? 'h-7 px-2.5 rounded-full bg-[#0A84FF] border border-transparent text-white font-medium text-[11px] shadow-sm transition-colors'
+    : 'h-7 px-2.5 rounded-full bg-[#0066CC] border border-transparent text-white font-medium text-[11px] shadow-sm transition-colors';
+
   return (
-    <div className={`flex flex-col flex-1 h-full min-h-0 w-full overflow-hidden p-1.5 sm:p-2 gap-1.5 text-xs ${isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
-      {/* Barra Principal Limpia del Tablero 2D */}
-      <div className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-xl border shrink-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-300'}`}>
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0">
-          <span className="font-bold text-amber-400 text-[11px] sm:text-xs whitespace-nowrap">
-            {panelLayout.cabinetWidthMm}×{panelLayout.cabinetHeightMm}mm
+    <div className={`flex flex-col flex-1 h-full min-h-0 w-full overflow-hidden p-2.5 sm:p-3 gap-2.5 text-xs ${isDark ? 'bg-[#000000] text-[#F5F5F7]' : 'bg-[#FFFFFF] text-[#1D1D1F]'}`}>
+      {/* Barra Flotante Limpia del Tablero 2D */}
+      <div
+        className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border shrink-0 ${
+          isDark
+            ? 'bg-[#141416] border-white/[0.08]'
+            : 'bg-[#F5F5F7] border-black/[0.06]'
+        }`}
+      >
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+          <span
+            className={`font-mono tabular-nums font-semibold text-[11.5px] whitespace-nowrap px-2.5 py-0.5 rounded-full ${
+              isDark ? 'bg-white/[0.07] text-[#F5F5F7]' : 'bg-white text-[#1D1D1F] border border-black/[0.06]'
+            }`}
+          >
+            {panelLayout.cabinetWidthMm}×{panelLayout.cabinetHeightMm} mm
           </span>
 
-          <label className="flex items-center gap-1" title="Marca comercial de aparamenta DIN">
-            <Tag className="w-3.5 h-3.5 text-sky-400 hidden sm:inline" />
+          <label className="flex items-center gap-1.5" title="Marca comercial de aparamenta DIN">
+            <Tag className={`w-3.5 h-3.5 hidden sm:inline ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`} />
             <select
               aria-label="Marca de Aparamenta"
               value={panelConfig.brand || 'schneider'}
               onChange={(e) => updatePanelConfig({ brand: e.target.value as SwitchgearBrand })}
-              className="px-1.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold text-[11px]"
+              className={selectCls}
             >
               {SWITCHGEAR_BRAND_LIST.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
@@ -198,7 +219,7 @@ export const Panel2DView: React.FC = () => {
             aria-label="Formato de Gabinete"
             value={panelConfig.cabinetPreset}
             onChange={(e) => updatePanelConfig({ cabinetPreset: e.target.value as CabinetPreset })}
-            className="px-1.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-amber-200 font-semibold text-[11px] max-w-[112px] sm:max-w-none"
+            className={`${selectCls} max-w-[125px] sm:max-w-none`}
           >
             <option value="auto">Gabinete Auto</option>
             <option value="compact_350x450">350×450 mm</option>
@@ -215,9 +236,7 @@ export const Panel2DView: React.FC = () => {
             aria-label="Configurar tablero"
             title="Configurar tablero"
             onClick={() => setShowConfig((v) => !v)}
-            className={`px-2 py-1 rounded-lg font-bold flex items-center gap-1 border touch-manipulation ${
-              showConfig ? 'bg-sky-600 text-white border-sky-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-            }`}
+            className={`flex items-center gap-1.5 touch-manipulation ${showConfig ? activeBtn : subtleBtn}`}
           >
             <Settings className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Configurar</span>
@@ -227,8 +246,10 @@ export const Panel2DView: React.FC = () => {
         <div className="flex items-center gap-1.5 shrink-0 ml-auto">
           <button
             onClick={() => setSimRunning(!simRunning)}
-            className={`px-2 sm:px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 touch-manipulation ${
-              simRunning ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-emerald-700'
+            className={`h-7 px-3 rounded-full font-medium text-[11px] flex items-center gap-1.5 transition-colors touch-manipulation ${
+              simRunning
+                ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white'
+                : 'bg-[#16A34A] hover:bg-[#15803D] text-white'
             }`}
           >
             {simRunning ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
@@ -239,18 +260,31 @@ export const Panel2DView: React.FC = () => {
             onClick={() => setShowWiring(!showWiring)}
             aria-label="Mostrar u ocultar conductores"
             title="Mostrar/Ocultar Conductores"
-            className={`px-2 py-1 rounded-lg font-semibold flex items-center gap-1 touch-manipulation ${showWiring ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'}`}
+            className={`flex items-center gap-1 touch-manipulation ${showWiring ? activeBtn : subtleBtn}`}
           >
             <Cable className="w-3.5 h-3.5" />
             <span className="hidden lg:inline">Cables</span>
           </button>
 
-          <div className="flex items-center bg-slate-800 rounded-lg border border-slate-700 overflow-hidden">
-            <button onClick={() => zoomStep(-1)} aria-label="Alejar" className="p-1.5 hover:bg-slate-700 text-slate-200" title="Alejar"><ZoomOut className="w-3.5 h-3.5" /></button>
-            <button onClick={() => setVt(DEFAULT_VT)} aria-label="Restablecer zoom 100%" className="px-2 py-1 text-[10.5px] font-mono font-bold text-white hover:bg-slate-700 flex items-center gap-1" title="Encuadrar 100%">
-              <Maximize2 className="w-3 h-3" /> {Math.round(vt.scale * 100)}%
+          <div
+            className={`flex items-center rounded-full border overflow-hidden h-7 ${
+              isDark ? 'bg-[#1C1C1E] border-white/[0.10]' : 'bg-white border-black/[0.08]'
+            }`}
+          >
+            <button onClick={() => zoomStep(-1)} aria-label="Alejar" className={`px-2 h-full ${isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'}`} title="Alejar">
+              <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <button onClick={() => zoomStep(1)} aria-label="Acercar" className="p-1.5 hover:bg-slate-700 text-slate-200" title="Acercar"><ZoomIn className="w-3.5 h-3.5" /></button>
+            <button
+              onClick={() => setVt(DEFAULT_VT)}
+              aria-label="Restablecer zoom 100%"
+              className={`px-2 h-full text-[10.5px] font-mono tabular-nums font-medium flex items-center gap-1 ${isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'}`}
+              title="Encuadrar 100%"
+            >
+              <Maximize2 className="w-3 h-3 opacity-60" /> {Math.round(vt.scale * 100)}%
+            </button>
+            <button onClick={() => zoomStep(1)} aria-label="Acercar" className={`px-2 h-full ${isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'}`} title="Acercar">
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <button
@@ -258,7 +292,7 @@ export const Panel2DView: React.FC = () => {
             onClick={() => void handleExportPanelDxf()}
             aria-label="Exportar Tablero DXF"
             title="Exportar Tablero 2D en AutoCAD (.dxf)"
-            className="px-2 py-1 rounded-lg font-semibold flex items-center gap-1 touch-manipulation bg-slate-800 text-emerald-300 hover:bg-slate-700 border border-slate-700"
+            className={`flex items-center gap-1 touch-manipulation ${subtleBtn}`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>DXF</span>
@@ -268,9 +302,7 @@ export const Panel2DView: React.FC = () => {
             onClick={() => setShowLegend((v) => !v)}
             aria-label="Mostrar u ocultar leyenda"
             title="Mostrar/Ocultar Leyenda de Conductores"
-            className={`hidden sm:flex px-2 py-1 rounded-lg font-semibold items-center gap-1 touch-manipulation ${
-              showLegend ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-            }`}
+            className={`hidden sm:flex items-center gap-1 touch-manipulation ${showLegend ? activeBtn : subtleBtn}`}
           >
             <Eye className="w-3.5 h-3.5" />
             <span className="hidden lg:inline">Leyenda</span>
@@ -278,7 +310,7 @@ export const Panel2DView: React.FC = () => {
         </div>
       </div>
 
-      {/* Panel Desplegable de Configuración (Rieles, Trafo, Cablecanales, Instrumentos Analógicos) */}
+      {/* Panel Desplegable de Configuración */}
       {showConfig && (
         <div className="shrink-0">
           <DuctControls
@@ -290,24 +322,41 @@ export const Panel2DView: React.FC = () => {
             onChangeDuct={updateDuctConfig}
             onUpdatePanel={updatePanelConfig}
             onAutoOptimize={recalculatePanelLayout}
+            isDark={isDark}
           />
         </div>
       )}
 
       {(panelLayout.safetyWarnings.length > 0 || geo.hasPhysicalOverflow) && (
-        <div className="px-2.5 py-1.5 rounded-lg bg-amber-950/70 border border-amber-500 text-amber-200 flex flex-wrap gap-2 shrink-0 text-[10px]">
+        <div
+          className={`px-3 py-2 rounded-2xl border flex flex-wrap gap-2.5 shrink-0 text-[11px] ${
+            isDark
+              ? 'bg-[#FF9F0A]/15 border-[#FF9F0A]/35 text-[#FFD60A]'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
           {geo.hasPhysicalOverflow && (
-            <span className="flex items-center gap-1 text-rose-300 font-bold">
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+            <span className="flex items-center gap-1.5 text-[#DC2626] dark:text-[#FF453A] font-semibold">
+              <ShieldAlert className="w-3.5 h-3.5" />
               DESBORDE FÍSICO (Escala 1:1): aumente el formato del gabinete ({panelLayout.cabinetWidthMm}×{panelLayout.cabinetHeightMm}mm).
             </span>
           )}
-          {panelLayout.safetyWarnings.map((w, i) => <span key={i} className="flex items-center gap-1"><ShieldAlert className="w-3 h-3 text-amber-400" /> {w}</span>)}
+          {panelLayout.safetyWarnings.map((w, i) => (
+            <span key={i} className="flex items-center gap-1">
+              <ShieldAlert className="w-3 h-3 shrink-0" /> {w}
+            </span>
+          ))}
         </div>
       )}
 
-      {/* Área Interactiva de Tablero 2D con Zoom Rueda Mouse / Pinch / Pan */}
-      <div className="flex-1 min-h-0 w-full overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl flex flex-col relative">
+      {/* Área Interactiva de Tablero 2D */}
+      <div
+        className={`flex-1 min-h-0 w-full overflow-hidden rounded-2xl border flex flex-col relative ${
+          isDark
+            ? 'border-white/[0.08] bg-[#101114]'
+            : 'border-black/[0.08] bg-[#16181D] shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
+        }`}
+      >
         <div
           ref={viewportRef}
           onMouseDown={handleMouseDown}
@@ -339,27 +388,46 @@ export const Panel2DView: React.FC = () => {
         </div>
 
         {showLegend && (
-          <div className="flex flex-wrap items-center px-2.5 py-1 text-[9.5px] font-mono text-slate-400 bg-slate-950/90 border-t border-slate-800 shrink-0 gap-2">
+          <div className="flex flex-wrap items-center px-3.5 py-2 text-[10.5px] font-mono text-[#D1D1D6] bg-[#141416]/90 backdrop-blur-xl border-t border-white/[0.08] shrink-0 gap-3">
             {[['#92400e', 'L1'], ['#1e293b', 'L2'], ['#64748b', 'L3'], ['#38bdf8', 'N'], ['#16a34a', 'PE'], ['#dc2626', 'Mando']].map(([c, l]) => (
-              <span key={l} className="flex items-center gap-1"><span className="w-2.5 h-1 rounded" style={{ background: c }} />{l}</span>
+              <span key={l} className="flex items-center gap-1.5">
+                <span className="w-3 h-1 rounded-full" style={{ background: c }} />
+                {l}
+              </span>
             ))}
           </div>
         )}
       </div>
 
       {showBomTable && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 max-h-40 overflow-y-auto shrink-0">
-          <div className="p-2 rounded-lg border bg-slate-900 border-slate-800">
-            <div className="font-bold text-sky-400 mb-1 text-[11px]">Conductores ({routed.length})</div>
-            <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[9.5px]">
-              {routed.map((w) => <div key={w.id} className="flex items-center gap-1.5 p-0.5 rounded bg-slate-800/60"><span className="w-2.5 h-1 rounded shrink-0" style={{ background: w.color }} /><span className="text-amber-300 truncate">{w.label}</span><span className="ml-auto text-emerald-300 shrink-0">{w.sectionMm2}mm²</span></div>)}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 max-h-44 overflow-y-auto shrink-0">
+          <div className={`p-3 rounded-2xl border ${isDark ? 'bg-[#141416] border-white/[0.08]' : 'bg-[#F5F5F7] border-black/[0.06]'}`}>
+            <div className="font-semibold mb-2 text-[11.5px]">Conductores ({routed.length})</div>
+            <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[10px]">
+              {routed.map((w) => (
+                <div key={w.id} className={`flex items-center gap-2 px-2 py-1 rounded-lg ${isDark ? 'bg-white/[0.04]' : 'bg-white'}`}>
+                  <span className="w-2.5 h-1 rounded-full shrink-0" style={{ background: w.color }} />
+                  <span className="truncate">{w.label}</span>
+                  <span className="ml-auto text-[#0066CC] dark:text-[#2997FF] shrink-0">{w.sectionMm2} mm²</span>
+                </div>
+              ))}
             </div>
           </div>
-          <div className="p-2 rounded-lg border bg-slate-900 border-slate-800">
-            <div className="font-bold text-emerald-400 mb-1 text-[11px]">Cablecanales y BOM ({panelLayout.bom?.length || 0})</div>
-            <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[9.5px]">
-              {ductStats.map((ds) => <div key={ds.id} className="flex justify-between p-0.5 rounded bg-slate-800/90 text-sky-300"><span>{ds.label} ({ds.widthMm}mm)</span><span>{ds.fillPercent}%</span></div>)}
-              {(panelLayout.bom || []).map((b) => <div key={b.tag} className="flex justify-between p-0.5 rounded bg-slate-800/60"><span className="font-bold">{b.tag}</span><span>{b.widthMm}mm | {b.powerLossW}W</span></div>)}
+          <div className={`p-3 rounded-2xl border ${isDark ? 'bg-[#141416] border-white/[0.08]' : 'bg-[#F5F5F7] border-black/[0.06]'}`}>
+            <div className="font-semibold mb-2 text-[11.5px]">Cablecanales y BOM ({panelLayout.bom?.length || 0})</div>
+            <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[10px]">
+              {ductStats.map((ds) => (
+                <div key={ds.id} className={`flex justify-between px-2 py-1 rounded-lg ${isDark ? 'bg-white/[0.04]' : 'bg-white'}`}>
+                  <span>{ds.label} ({ds.widthMm}mm)</span>
+                  <span className="tabular-nums font-semibold">{ds.fillPercent}%</span>
+                </div>
+              ))}
+              {(panelLayout.bom || []).map((b) => (
+                <div key={b.tag} className={`flex justify-between px-2 py-1 rounded-lg ${isDark ? 'bg-white/[0.04]' : 'bg-white'}`}>
+                  <span className="font-semibold">{b.tag}</span>
+                  <span className="tabular-nums opacity-80">{b.widthMm}mm · {b.powerLossW}W</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>

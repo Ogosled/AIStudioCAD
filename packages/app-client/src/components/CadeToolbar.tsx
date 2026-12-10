@@ -25,6 +25,7 @@ export interface CadeToolbarProps {
   onOpenBlueprint?: () => void;
   mobilePaletteOpen?: boolean; onToggleMobilePalette?: (open: boolean) => void;
   customSymbols?: SymbolMeta[];
+  isDark?: boolean;
 }
 
 const CADE_GROUPS: { id: string; label: string; symbolIds: string[] }[] = [
@@ -86,6 +87,7 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
   onUndo, onRedo, onClearCanvas, onFitView, onResetWireRoutes,
   mobilePaletteOpen = false, onToggleMobilePalette,
   customSymbols,
+  isDark = false,
 }) => {
   const [activeGroupId, setActiveGroupId] = useState<string>('sources');
   const [desktopPaletteOpen, setDesktopPaletteOpen] = useState<boolean>(false);
@@ -129,20 +131,42 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
       .filter((s): s is SymbolMeta => Boolean(s));
   }, [activeGroupId, query, resolvedCustomSymbols, visibleGroups]);
 
-  const toolBtn = (mode: ToolMode, label: string, icon: React.ReactNode, color = 'bg-emerald-700 text-white') => (
-    <button
-      onClick={() => onSetToolMode(mode)}
-      title={label}
-      className={`px-2 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 border transition touch-manipulation ${
-        toolMode === mode ? `${color} border-slate-700 shadow-sm` : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-      }`}
-    >
-      {icon} <span className="hidden sm:inline">{label}</span>
-    </button>
-  );
+  const subtleBtn = isDark
+    ? 'bg-white/[0.06] text-[#E5E5EA] border-white/[0.08] hover:bg-white/[0.11] hover:text-white'
+    : 'bg-white text-[#1D1D1F] border-black/[0.08] hover:bg-black/[0.04]';
+
+  const activePill = isDark
+    ? 'bg-[#0A84FF] text-white border-transparent shadow-sm'
+    : 'bg-[#0066CC] text-white border-transparent shadow-sm';
+
+  const toolBtn = (mode: ToolMode, label: string, icon: React.ReactNode, destructive = false) => {
+    const isActive = toolMode === mode;
+    const activeCls = destructive
+      ? isDark
+        ? 'bg-[#FF453A] text-white border-transparent shadow-sm'
+        : 'bg-[#DC2626] text-white border-transparent shadow-sm'
+      : activePill;
+    return (
+      <button
+        onClick={() => onSetToolMode(mode)}
+        title={label}
+        className={`h-7 px-2.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 border transition-colors touch-manipulation ${
+          isActive ? activeCls : subtleBtn
+        }`}
+      >
+        {icon} <span className="hidden sm:inline">{label}</span>
+      </button>
+    );
+  };
 
   const renderPaletteCards = (isMobileSheet: boolean) => (
-    <div className={isMobileSheet ? 'grid grid-cols-3 gap-2 p-2.5 overflow-y-auto max-h-[38dvh]' : 'flex items-center gap-1.5 px-2.5 py-1.5 bg-white overflow-x-auto'}>
+    <div
+      className={
+        isMobileSheet
+          ? 'grid grid-cols-3 gap-2 p-2.5 overflow-y-auto max-h-[38dvh]'
+          : `flex items-center gap-2 px-3 py-2 overflow-x-auto ${isDark ? 'bg-[#141416]' : 'bg-white'}`
+      }
+    >
       {groupSymbols.map((sym) => {
         const previewComp: Component = {
           id: sym.id, tag: sym.id, symbolId: sym.id, category: sym.category,
@@ -166,48 +190,84 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
             }}
             onDoubleClick={() => onQuickInsertSymbol(sym)}
             title={`Clic o Arrastrar para ubicar en hoja (Tecla R rota): ${sym.name}`}
-            className={`group cursor-pointer flex flex-col items-center justify-between px-2 py-1.5 rounded-lg border transition touch-manipulation ${
+            className={`group cursor-pointer flex flex-col items-center justify-between px-2 py-1.5 rounded-xl border transition-all touch-manipulation ${
               isMobileSheet ? 'h-[74px]' : 'shrink-0 min-w-[96px] h-[72px]'
             } ${
-              isPending ? 'bg-cyan-50 border-2 border-cyan-600 shadow-sm' : 'border-slate-300 bg-slate-50 hover:bg-emerald-50/70 hover:border-emerald-600'
+              isPending
+                ? isDark
+                  ? 'bg-[#0A84FF]/15 border-[#0A84FF] shadow-sm'
+                  : 'bg-[#0066CC]/10 border-[#0066CC] shadow-sm'
+                : isDark
+                  ? 'border-white/[0.08] bg-[#1C1C1E] hover:border-white/[0.2] hover:bg-[#242426]'
+                  : 'border-black/[0.06] bg-[#F5F5F7] hover:border-[#0066CC]/40 hover:bg-white'
             }`}
           >
             <div className="w-[42px] h-[38px] flex items-center justify-center shrink-0 pointer-events-none">
-              <div className="scale-[0.46] origin-center flex items-center justify-center text-slate-900">
+              <div className={`scale-[0.46] origin-center flex items-center justify-center ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
                 {isPower ? (
-                  <IecPowerSvg comp={previewComp} closed={false} tripped={false} />
+                  <IecPowerSvg comp={previewComp} closed={false} tripped={false} paperWhite={!isDark} />
                 ) : (
-                  <IecControlSvg comp={previewComp} closed={sym.id.endsWith('-nc') || sym.id === 'emergency-stop'} energized={false} />
+                  <IecControlSvg comp={previewComp} closed={sym.id.endsWith('-nc') || sym.id === 'emergency-stop'} energized={false} paperWhite={!isDark} />
                 )}
               </div>
             </div>
-            <span className="text-[9.5px] font-mono font-bold text-slate-800 group-hover:text-emerald-900 text-center leading-tight truncate w-full">
+            <span className={`text-[9.5px] font-medium text-center leading-tight truncate w-full ${
+              isDark ? 'text-[#D1D1D6] group-hover:text-white' : 'text-[#3A3A3C] group-hover:text-[#0066CC]'
+            }`}>
               {CARD_LABELS[sym.id] || sym.name}
             </span>
           </div>
         );
       })}
       {groupSymbols.length === 0 && (
-        <div className="text-xs text-slate-500 py-3 px-2 col-span-3">Sin coincidencias para &ldquo;{query}&rdquo;</div>
+        <div className={`text-xs py-3 px-2 col-span-3 ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`}>
+          Sin coincidencias para &ldquo;{query}&rdquo;
+        </div>
       )}
     </div>
   );
 
   return (
-    <div className="flex flex-col border-b border-slate-300 bg-slate-100 text-slate-900 select-none z-20 shadow-sm shrink-0">
-      {/* Barra Principal Única: Herramientas Esenciales + Simulación (sin recorte horizontal en móvil) */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between px-2 py-1 gap-1 sm:gap-1.5">
+    <div
+      className={`flex flex-col border-b select-none z-20 shrink-0 backdrop-blur-xl transition-colors ${
+        isDark
+          ? 'bg-[#141416]/95 border-white/[0.08] text-[#F5F5F7]'
+          : 'bg-[#F5F5F7]/95 border-black/[0.06] text-[#1D1D1F]'
+      }`}
+    >
+      {/* Barra Principal Minimalista estilo macOS */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between px-3 py-1.5 gap-1.5">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 min-w-0">
           {toolBtn('select', 'Selección', <MousePointer className="w-3.5 h-3.5" />)}
-          {toolBtn('wire_single', 'Cable', <Cable className="w-3.5 h-3.5" />, 'bg-sky-700 text-white')}
-          {toolBtn('wire_bus3', 'Bus 3F', <Layers className="w-3.5 h-3.5" />, 'bg-red-700 text-white')}
-          {toolBtn('eraser', 'Borrar', <Eraser className="w-3.5 h-3.5" />, 'bg-rose-700 text-white')}
+          {toolBtn('wire_single', 'Cable', <Cable className="w-3.5 h-3.5" />)}
+          {toolBtn('wire_bus3', 'Bus 3F', <Layers className="w-3.5 h-3.5" />)}
+          {toolBtn('eraser', 'Borrar', <Eraser className="w-3.5 h-3.5" />, true)}
 
-          <div className="h-4 w-px bg-slate-300 mx-0.5 hidden sm:block" />
-          <button onClick={onUndo} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" className="p-2 sm:p-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 touch-manipulation"><Undo2 className="w-3.5 h-3.5" /></button>
-          <button onClick={onRedo} aria-label="Rehacer" title="Rehacer (Ctrl+Y)" className="p-2 sm:p-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 touch-manipulation"><Redo2 className="w-3.5 h-3.5" /></button>
+          <div className={`h-4 w-px mx-1 hidden sm:block ${isDark ? 'bg-white/[0.10]' : 'bg-black/[0.10]'}`} />
+
+          <button
+            onClick={onUndo}
+            aria-label="Deshacer"
+            title="Deshacer (Ctrl+Z)"
+            className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors touch-manipulation ${subtleBtn}`}
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={onRedo}
+            aria-label="Rehacer"
+            title="Rehacer (Ctrl+Y)"
+            className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors touch-manipulation ${subtleBtn}`}
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
           {onFitView && (
-            <button onClick={onFitView} aria-label="Encuadrar Esquema" title="Encuadrar Esquema" className="p-2 sm:px-2 sm:py-1 rounded-md bg-white border border-slate-300 hover:bg-emerald-50 text-[10.5px] font-bold text-emerald-800 flex items-center gap-1 touch-manipulation">
+            <button
+              onClick={onFitView}
+              aria-label="Encuadrar Esquema"
+              title="Encuadrar Esquema"
+              className={`h-7 px-2.5 rounded-full border text-[11px] font-medium flex items-center gap-1 transition-colors touch-manipulation ${subtleBtn}`}
+            >
               <Maximize2 className="w-3.5 h-3.5" /> <span className="hidden lg:inline">Encuadrar</span>
             </button>
           )}
@@ -217,27 +277,37 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
               type="button"
               onClick={() => setToolsOpen((v) => !v)}
               title="Herramientas de hoja y auto-ruteo"
-              className={`px-2 py-1 rounded-md border text-[10.5px] font-bold flex items-center gap-1 ${
-                toolsOpen ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              className={`h-7 px-2.5 rounded-full border text-[11px] font-medium flex items-center gap-1 transition-colors ${
+                toolsOpen ? activePill : subtleBtn
               }`}
             >
-              <Workflow className="w-3.5 h-3.5" /> <span className="hidden lg:inline">Hoja</span> <ChevronDown className="w-3 h-3" />
+              <Workflow className="w-3.5 h-3.5" /> <span className="hidden lg:inline">Hoja</span> <ChevronDown className="w-3 h-3 opacity-70" />
             </button>
             {toolsOpen && (
-              <div className="absolute left-0 top-full mt-1 w-48 rounded-xl border border-slate-300 bg-white shadow-2xl p-1.5 space-y-1 z-50 text-slate-900">
+              <div
+                className={`absolute left-0 top-full mt-1.5 w-52 rounded-2xl border backdrop-blur-xl p-1.5 space-y-0.5 z-50 ${
+                  isDark
+                    ? 'bg-[#1C1C1E]/95 border-white/[0.12] shadow-[0_16px_40px_rgba(0,0,0,0.6)] text-[#F5F5F7]'
+                    : 'bg-white/95 border-black/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.12)] text-[#1D1D1F]'
+                }`}
+              >
                 {onResetWireRoutes && (
                   <button
                     type="button"
                     onClick={() => { onResetWireRoutes(); setToolsOpen(false); }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold text-sky-800 hover:bg-sky-50"
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-[12px] font-medium transition-colors ${
+                      isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'
+                    }`}
                   >
-                    <Workflow className="w-3.5 h-3.5" /> Recalcular Auto-Ruteo
+                    <Workflow className="w-3.5 h-3.5 text-[#0066CC] dark:text-[#2997FF]" /> Recalcular Auto-Ruteo
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => { onClearCanvas(); setToolsOpen(false); }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold text-amber-900 hover:bg-amber-50"
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-[12px] font-medium transition-colors ${
+                    isDark ? 'text-[#FF9F0A] hover:bg-white/[0.08]' : 'text-[#D97706] hover:bg-black/[0.05]'
+                  }`}
                 >
                   <FilePlus2 className="w-3.5 h-3.5" /> Limpiar Hoja Actual
                 </button>
@@ -247,8 +317,8 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
 
           <button
             onClick={() => setDesktopPaletteOpen((v) => !v)}
-            className={`hidden md:flex px-2 py-1 rounded-md border text-[10.5px] font-bold items-center gap-1 ${
-              desktopPaletteOpen ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            className={`hidden md:flex h-7 px-2.5 rounded-full border text-[11px] font-medium items-center gap-1 transition-colors ${
+              desktopPaletteOpen ? activePill : subtleBtn
             }`}
             title="Mostrar/ocultar paleta de símbolos"
           >
@@ -260,37 +330,57 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
               <button
                 type="button"
                 onClick={() => setMacrosOpen((v) => !v)}
-                className={`px-2 py-1.5 sm:py-1 rounded-md border text-[10.5px] font-bold flex items-center gap-1 touch-manipulation ${
-                  macrosOpen ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-indigo-800 border-slate-300 hover:bg-indigo-50'
+                className={`h-7 px-2.5 rounded-full border text-[11px] font-medium flex items-center gap-1 transition-colors touch-manipulation ${
+                  macrosOpen ? activePill : subtleBtn
                 }`}
                 title="Insertar o guardar Bloques Macro reutilizables"
               >
                 <Blocks className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Macros</span>
               </button>
               {macrosOpen && (
-                <div className="fixed sm:absolute left-2 right-2 sm:left-0 sm:right-auto top-24 sm:top-full mt-1 sm:w-80 rounded-xl border border-slate-300 bg-white shadow-2xl p-2.5 space-y-2 z-50 text-slate-900">
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <span className="text-xs font-bold text-indigo-800 flex items-center gap-1.5">
-                      <Blocks className="w-4 h-4" /> Biblioteca de Macros
+                <div
+                  className={`fixed sm:absolute left-2 right-2 sm:left-0 sm:right-auto top-24 sm:top-full mt-1.5 sm:w-80 rounded-2xl border backdrop-blur-xl p-3 space-y-2.5 z-50 ${
+                    isDark
+                      ? 'bg-[#1C1C1E]/95 border-white/[0.12] shadow-[0_16px_40px_rgba(0,0,0,0.6)] text-[#F5F5F7]'
+                      : 'bg-white/95 border-black/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.12)] text-[#1D1D1F]'
+                  }`}
+                >
+                  <div className={`flex items-center justify-between border-b pb-2 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+                    <span className="text-[12px] font-semibold flex items-center gap-1.5">
+                      <Blocks className="w-3.5 h-3.5 text-[#0066CC]" /> Biblioteca de Macros
                     </span>
-                    <button onClick={() => setMacrosOpen(false)} className="p-1 rounded hover:bg-slate-100"><X className="w-3.5 h-3.5" /></button>
+                    <button
+                      onClick={() => setMacrosOpen(false)}
+                      className={`p-1 rounded-full ${isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                   <div className="max-h-56 overflow-y-auto space-y-1.5">
                     {allMacros.map((mac) => (
-                      <div key={mac.id} className="flex items-center justify-between gap-1.5 p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/60">
+                      <div
+                        key={mac.id}
+                        className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-colors ${
+                          isDark
+                            ? 'border-white/[0.07] bg-white/[0.03] hover:border-[#0A84FF]/50 hover:bg-white/[0.06]'
+                            : 'border-black/[0.06] bg-[#F5F5F7] hover:border-[#0066CC]/40 hover:bg-white'
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => { onInsertMacro(mac); setMacrosOpen(false); }}
                           className="text-left flex-1 min-w-0"
                         >
-                          <div className="text-[11px] font-bold text-slate-900 truncate">{mac.name}</div>
-                          <div className="text-[9.5px] text-slate-500 truncate">{mac.description}</div>
+                          <div className="text-[11.5px] font-semibold truncate">{mac.name}</div>
+                          <div className={`text-[10px] truncate ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`}>
+                            {mac.description}
+                          </div>
                         </button>
                         {mac.category === 'Usuario' && (
                           <button
                             type="button"
                             onClick={() => setCustomMacros(deleteCustomMacro(mac.id))}
-                            className="p-1 text-rose-500 hover:bg-rose-50 rounded"
+                            className="p-1.5 text-[#DC2626] hover:bg-[#DC2626]/10 rounded-full"
                             title="Eliminar macro personalizada"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -300,13 +390,17 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
                     ))}
                   </div>
                   {onSaveSheetAsMacro && (
-                    <div className="pt-1.5 border-t border-slate-200 flex gap-1">
+                    <div className={`pt-2 border-t flex gap-1.5 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
                       <input
                         type="text"
                         value={macroNameDraft}
                         onChange={(e) => setMacroNameDraft(e.target.value)}
                         placeholder="Nombre macro..."
-                        className="flex-1 px-2 py-1 text-[11px] border border-slate-300 rounded bg-slate-50"
+                        className={`flex-1 px-2.5 py-1.5 text-[11px] border rounded-xl outline-none ${
+                          isDark
+                            ? 'bg-[#141416] border-white/[0.12] text-white focus:border-[#0A84FF]'
+                            : 'bg-white border-black/[0.10] text-[#1D1D1F] focus:border-[#0066CC]'
+                        }`}
                       />
                       <button
                         type="button"
@@ -314,7 +408,9 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
                           onSaveSheetAsMacro(macroNameDraft);
                           setCustomMacros(loadCustomMacros());
                         }}
-                        className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10.5px] flex items-center gap-1 shrink-0"
+                        className={`px-3 py-1.5 rounded-xl font-medium text-[11px] text-white flex items-center gap-1 shrink-0 transition-colors ${
+                          isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+                        }`}
                       >
                         <BookmarkPlus className="w-3.5 h-3.5" /> Guardar
                       </button>
@@ -326,57 +422,109 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
           )}
         </div>
 
-        {/* Bloque de Simulación */}
-        <div className="flex items-center gap-1 bg-white px-1.5 py-0.5 rounded-lg border border-slate-300 shrink-0 ml-auto">
+        {/* Cápsula de Simulación */}
+        <div
+          className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-full border shrink-0 ml-auto ${
+            isDark
+              ? 'bg-white/[0.05] border-white/[0.08]'
+              : 'bg-white border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
+          }`}
+        >
           {!simRunning ? (
-            <button onClick={onPlay} title="Simular Circuito" className="px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 text-[10.5px] font-bold touch-manipulation">
-              <Play className="w-3.5 h-3.5 fill-current" /> <span>Simular</span>
+            <button
+              onClick={onPlay}
+              title="Simular Circuito"
+              className={`h-6 px-3 rounded-full text-white flex items-center gap-1.5 text-[11px] font-medium transition-colors touch-manipulation ${
+                isDark ? 'bg-[#30D158] text-[#052e16] hover:bg-[#34D399]' : 'bg-[#16A34A] hover:bg-[#15803D]'
+              }`}
+            >
+              <Play className="w-3 h-3 fill-current" /> <span>Simular</span>
             </button>
           ) : (
             <>
-              <button onClick={onPause} title="Pausa" className="px-2 py-1 rounded-md bg-amber-500 text-white flex items-center gap-1 text-[10.5px] font-bold touch-manipulation">
-                <Pause className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Pausa</span>
+              <button
+                onClick={onPause}
+                title="Pausa"
+                className="h-6 px-2.5 rounded-full bg-[#D97706] hover:bg-[#B45309] text-white flex items-center gap-1 text-[11px] font-medium touch-manipulation"
+              >
+                <Pause className="w-3 h-3" /> <span className="hidden sm:inline">Pausa</span>
               </button>
-              <button onClick={onStop} title="Stop / Reset" className="px-2 py-1 rounded-md bg-red-600 text-white flex items-center gap-1 text-[10.5px] font-bold touch-manipulation">
-                <Square className="w-3.5 h-3.5 fill-current" /> <span className="hidden sm:inline">Stop</span>
+              <button
+                onClick={onStop}
+                title="Stop / Reset"
+                className="h-6 px-2.5 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white flex items-center gap-1 text-[11px] font-medium touch-manipulation"
+              >
+                <Square className="w-3 h-3 fill-current" /> <span className="hidden sm:inline">Stop</span>
               </button>
             </>
           )}
-          <button onClick={onTogglePaper} aria-label="Alternar fondo claro u oscuro" title="Fondo Papel / Técnico Oscuro" className="p-1.5 sm:p-1 rounded hover:bg-slate-100 touch-manipulation">
-            {paperWhite ? <Sun className="w-3.5 h-3.5 text-amber-600" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
+          <button
+            onClick={onTogglePaper}
+            aria-label="Alternar fondo claro u oscuro"
+            title="Fondo Papel / Técnico Oscuro"
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors touch-manipulation ${
+              isDark ? 'hover:bg-white/[0.10] text-[#D1D1D6]' : 'hover:bg-black/[0.05] text-[#6E6E73]'
+            }`}
+          >
+            {paperWhite ? <Sun className="w-3.5 h-3.5 text-[#D97706]" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
-          <span className="font-mono text-[10px] font-bold text-slate-700 pl-1 border-l border-slate-300 whitespace-nowrap">
-            {hasShortCircuit ? <span className="text-red-600 animate-pulse">CORTO</span> : `${(elapsedMs / 1000).toFixed(1)}s`}
+          <span
+            className={`font-mono tabular-nums text-[10.5px] font-medium pl-1.5 pr-1 border-l whitespace-nowrap ${
+              isDark ? 'border-white/[0.10] text-[#D1D1D6]' : 'border-black/[0.08] text-[#6E6E73]'
+            }`}
+          >
+            {hasShortCircuit ? <span className="text-[#DC2626] font-semibold animate-pulse">CORTO</span> : `${(elapsedMs / 1000).toFixed(1)}s`}
           </span>
         </div>
       </div>
 
       {/* Paleta de Símbolos Desktop (Colapsable + Con Buscador) */}
       {desktopPaletteOpen && (
-        <div className="hidden md:flex flex-col border-t border-slate-300 bg-slate-200/80">
-          <div className="flex items-center gap-1 px-2 pt-1 overflow-x-auto">
-            {visibleGroups.map((grp) => (
-              <button
-                key={grp.id}
-                onClick={() => { setActiveGroupId(grp.id); setQuery(''); }}
-                className={`px-2 py-1 text-[10.5px] font-bold rounded-t border transition whitespace-nowrap ${
-                  activeGroupId === grp.id && !query ? 'bg-white border-slate-400 border-b-white text-emerald-800' : 'bg-transparent border-transparent hover:bg-slate-300/60 text-slate-700'
-                }`}
-              >
-                {grp.label}
-              </button>
-            ))}
-            <div className="ml-auto flex items-center gap-1 bg-white border border-slate-300 rounded px-1.5 py-0.5 my-0.5 shrink-0">
-              <Search className="w-3 h-3 text-slate-400" />
+        <div
+          className={`hidden md:flex flex-col border-t ${
+            isDark ? 'border-white/[0.08] bg-[#101012]' : 'border-black/[0.06] bg-[#F5F5F7]'
+          }`}
+        >
+          <div className="flex items-center gap-1 px-3 py-1.5 overflow-x-auto">
+            {visibleGroups.map((grp) => {
+              const active = activeGroupId === grp.id && !query;
+              return (
+                <button
+                  key={grp.id}
+                  onClick={() => { setActiveGroupId(grp.id); setQuery(''); }}
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-full transition-colors whitespace-nowrap ${
+                    active
+                      ? isDark
+                        ? 'bg-[#2C2C2E] text-white shadow-sm'
+                        : 'bg-white text-[#1D1D1F] shadow-sm'
+                      : isDark
+                        ? 'text-[#A1A1A6] hover:text-white hover:bg-white/[0.06]'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04]'
+                  }`}
+                >
+                  {grp.label}
+                </button>
+              );
+            })}
+            <div
+              className={`ml-auto flex items-center gap-1.5 border rounded-full px-2.5 py-1 shrink-0 ${
+                isDark
+                  ? 'bg-[#1C1C1E] border-white/[0.10] text-white'
+                  : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`}
+            >
+              <Search className="w-3 h-3 opacity-50" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar símbolo..."
-                className="w-28 text-[10.5px] outline-none bg-transparent text-slate-800"
+                className="w-32 text-[11px] outline-none bg-transparent"
               />
               {query && (
-                <button onClick={() => setQuery('')} className="text-slate-400 hover:text-slate-700"><X className="w-3 h-3" /></button>
+                <button onClick={() => setQuery('')} className="opacity-60 hover:opacity-100">
+                  <X className="w-3 h-3" />
+                </button>
               )}
             </div>
           </div>
@@ -384,31 +532,48 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
         </div>
       )}
 
-      {/* Cajón Deslizable de Símbolos para Celular (iPhone / Android < md) */}
+      {/* Cajón Deslizable de Símbolos para Celular */}
       {mobilePaletteOpen && (
-        <div className="md:hidden fixed inset-x-0 bottom-[52px] z-40 bg-white border-t-2 border-sky-600 rounded-t-2xl shadow-2xl flex flex-col">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 bg-slate-50 rounded-t-2xl gap-2">
-            <div className="flex items-center gap-1.5 flex-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <div
+          className={`md:hidden fixed inset-x-0 bottom-[52px] z-40 border-t rounded-t-2xl shadow-2xl flex flex-col backdrop-blur-xl ${
+            isDark
+              ? 'bg-[#141416]/95 border-white/[0.12] text-[#F5F5F7]'
+              : 'bg-white/95 border-black/[0.08] text-[#1D1D1F]'
+          }`}
+        >
+          <div className={`flex items-center justify-between px-3 py-2.5 border-b rounded-t-2xl gap-2 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+            <div
+              className={`flex items-center gap-1.5 flex-1 border rounded-full px-3 py-1.5 ${
+                isDark ? 'bg-[#1C1C1E] border-white/[0.10]' : 'bg-[#F5F5F7] border-black/[0.06]'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5 opacity-50 shrink-0" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar contactor, sensor, KT..."
-                className="w-full text-xs outline-none bg-transparent text-slate-900"
+                className="w-full text-xs outline-none bg-transparent"
               />
             </div>
-            <button onClick={() => onToggleMobilePalette?.(false)} className="p-1.5 rounded-lg bg-slate-200 text-slate-700">
+            <button
+              onClick={() => onToggleMobilePalette?.(false)}
+              className={`p-1.5 rounded-full ${isDark ? 'bg-white/[0.08] text-white' : 'bg-black/[0.06] text-[#1D1D1F]'}`}
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex items-center gap-1 px-2 py-1.5 overflow-x-auto bg-slate-100 border-b border-slate-200">
+          <div className={`flex items-center gap-1 px-2.5 py-2 overflow-x-auto border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
             {visibleGroups.map((grp) => (
               <button
                 key={grp.id}
                 onClick={() => { setActiveGroupId(grp.id); setQuery(''); }}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap touch-manipulation ${
-                  activeGroupId === grp.id && !query ? 'bg-sky-600 text-white' : 'bg-white text-slate-700 border border-slate-300'
+                className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap touch-manipulation ${
+                  activeGroupId === grp.id && !query
+                    ? activePill
+                    : isDark
+                      ? 'bg-white/[0.06] text-[#D1D1D6]'
+                      : 'bg-[#F5F5F7] text-[#3A3A3C]'
                 }`}
               >
                 {grp.label}

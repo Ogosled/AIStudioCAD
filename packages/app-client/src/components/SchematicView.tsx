@@ -59,6 +59,7 @@ interface WireStartState {
 
 export const SchematicView: React.FC = () => {
   const {
+    theme,
     activeTemplateId,
     netlist, activeSheetId, setActiveSheetId, addSheet, renameSheet, deleteSheet,
     insertMacro, saveActiveSheetAsMacro,
@@ -72,6 +73,7 @@ export const SchematicView: React.FC = () => {
     customSymbols,
   } = useCadStore();
 
+  const isDark = theme === 'dark';
   const [paperWhite, setPaperWhite] = useState<boolean>(true);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState<boolean>(false);
   const [ercOpen, setErcOpen] = useState<boolean>(false);
@@ -532,21 +534,34 @@ export const SchematicView: React.FC = () => {
         onOpenBlueprint={() => setBlueprintMode('schematic')}
         mobilePaletteOpen={mobilePaletteOpen}
         customSymbols={customSymbols}
+        isDark={isDark}
         onToggleMobilePalette={(open) => {
           if (open) setSelectedNodeId(null);
           setMobilePaletteOpen(open);
         }}
       />
 
-      {/* Barra Multi-Hoja de Proyecto (Fuerza, Mando, Auxiliares) */}
-      <div className="flex items-center gap-1 px-2 py-1 bg-slate-900 border-b border-slate-800 text-[10.5px] overflow-x-auto shrink-0">
+      {/* Barra Multi-Hoja minimalista (Fuerza, Mando, Auxiliares) */}
+      <div
+        className={`flex items-center gap-1.5 px-3 py-1.5 border-b text-[11px] overflow-x-auto shrink-0 transition-colors ${
+          isDark
+            ? 'bg-[#0A0A0C] border-white/[0.08] text-[#F5F5F7]'
+            : 'bg-[#FFFFFF] border-black/[0.06] text-[#1D1D1F]'
+        }`}
+      >
         {sheets.map((sh, idx) => {
           const active = sh.id === effectiveSheetId;
           return (
             <div
               key={sh.id}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-md border cursor-pointer shrink-0 transition ${
-                active ? 'bg-sky-600 text-white border-sky-400 font-bold' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer shrink-0 transition-colors ${
+                active
+                  ? isDark
+                    ? 'bg-[#0A84FF] text-white border-transparent font-medium shadow-sm'
+                    : 'bg-[#0066CC] text-white border-transparent font-medium shadow-sm'
+                  : isDark
+                    ? 'bg-white/[0.05] text-[#D1D1D6] border-white/[0.08] hover:bg-white/[0.10]'
+                    : 'bg-[#F5F5F7] text-[#3A3A3C] border-transparent hover:bg-black/[0.06]'
               }`}
               onClick={() => setActiveSheetId(sh.id)}
               onDoubleClick={() => {
@@ -554,13 +569,13 @@ export const SchematicView: React.FC = () => {
                 if (next) renameSheet(sh.id, next);
               }}
             >
-              <FileText className="w-3 h-3 shrink-0" />
+              <FileText className="w-3 h-3 shrink-0 opacity-80" />
               <span>{idx + 1}. {sh.name}</span>
               {sheets.length > 1 && (
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); deleteSheet(sh.id); }}
-                  className="ml-0.5 opacity-70 hover:opacity-100 hover:text-rose-200"
+                  className="ml-0.5 opacity-70 hover:opacity-100"
                   title="Eliminar hoja"
                 >
                   <X className="w-3 h-3" />
@@ -572,17 +587,27 @@ export const SchematicView: React.FC = () => {
         <button
           type="button"
           onClick={() => addSheet()}
-          className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-emerald-700 text-emerald-300 border border-slate-700 font-bold flex items-center gap-1 shrink-0"
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            isDark
+              ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+              : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
+          }`}
           title="Agregar nueva hoja al proyecto"
         >
           <Plus className="w-3 h-3" /> Hoja
         </button>
 
+        <div className={`h-3.5 w-px mx-0.5 shrink-0 ${isDark ? 'bg-white/[0.10]' : 'bg-black/[0.10]'}`} />
+
         <button
           type="button"
           onClick={() => setSearchOpen((v) => !v)}
-          className={`px-2 py-0.5 rounded-md border font-bold flex items-center gap-1 shrink-0 ${
-            searchOpen ? 'bg-sky-600 text-white border-sky-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            searchOpen
+              ? isDark ? 'bg-[#0A84FF] text-white border-transparent' : 'bg-[#0066CC] text-white border-transparent'
+              : isDark
+                ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+                : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
           }`}
           title="Buscar componente por Tag (Ctrl+K)"
         >
@@ -592,8 +617,12 @@ export const SchematicView: React.FC = () => {
         <button
           type="button"
           onClick={() => setTimingOpen((v) => !v)}
-          className={`px-2 py-0.5 rounded-md border font-bold flex items-center gap-1 shrink-0 ${
-            timingOpen ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-slate-700'
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            timingOpen
+              ? isDark ? 'bg-[#0A84FF] text-white border-transparent' : 'bg-[#0066CC] text-white border-transparent'
+              : isDark
+                ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+                : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
           }`}
           title="Cronograma lógico de señales en vivo"
         >
@@ -601,7 +630,13 @@ export const SchematicView: React.FC = () => {
         </button>
 
         {simRunning && Object.keys(simResult.motorStates).length > 0 && (
-          <span className="px-2 py-0.5 rounded-md bg-sky-950 border border-sky-700/70 text-sky-300 font-mono font-bold shrink-0">
+          <span
+            className={`px-2.5 py-1 rounded-full border font-mono tabular-nums font-medium shrink-0 ${
+              isDark
+                ? 'bg-[#0A84FF]/15 border-[#0A84FF]/35 text-[#2997FF]'
+                : 'bg-[#0066CC]/10 border-[#0066CC]/25 text-[#0066CC]'
+            }`}
+          >
             {Object.entries(simResult.motorStates)
               .map(([mId, st]) => {
                 const tag = netlist.nodes.find((n) => n.id === mId)?.tag || 'M';
@@ -615,10 +650,14 @@ export const SchematicView: React.FC = () => {
           <button
             type="button"
             onClick={() => setErcOpen((v) => !v)}
-            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold flex items-center gap-1 ${
+            className={`px-2.5 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 transition-colors ${
               ercIssues.length === 0
-                ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-300 hover:bg-emerald-900'
-                : 'bg-amber-950/80 border-amber-500/70 text-amber-300 hover:bg-amber-900'
+                ? isDark
+                  ? 'bg-[#30D158]/15 border-[#30D158]/30 text-[#30D158] hover:bg-[#30D158]/25'
+                  : 'bg-emerald-50 border-emerald-200 text-[#16A34A] hover:bg-emerald-100/70'
+                : isDark
+                  ? 'bg-[#FF9F0A]/15 border-[#FF9F0A]/35 text-[#FF9F0A] hover:bg-[#FF9F0A]/25'
+                  : 'bg-amber-50 border-amber-200 text-[#D97706] hover:bg-amber-100/70'
             }`}
             title="Verificación Eléctrica ERC del esquema activo"
           >
@@ -626,27 +665,39 @@ export const SchematicView: React.FC = () => {
             <span>{ercIssues.length === 0 ? 'ERC OK' : `ERC (${ercIssues.length})`}</span>
           </button>
           {ercOpen && (
-            <div className="absolute right-0 top-full mt-1 w-72 sm:w-80 rounded-xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl p-2 space-y-1.5 z-50 text-xs">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-1">
-                <span className="font-bold text-amber-300">Verificación Eléctrica (ERC)</span>
-                <button type="button" onClick={() => setErcOpen(false)} className="p-0.5 hover:bg-slate-800 rounded"><X className="w-3.5 h-3.5" /></button>
+            <div
+              className={`absolute right-0 top-full mt-1.5 w-72 sm:w-80 rounded-2xl border backdrop-blur-xl p-3 space-y-2 z-50 text-xs ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 border-white/[0.12] text-[#F5F5F7] shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+                  : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.12)]'
+              }`}
+            >
+              <div className={`flex items-center justify-between border-b pb-1.5 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+                <span className="font-semibold">Verificación Eléctrica (ERC)</span>
+                <button type="button" onClick={() => setErcOpen(false)} className={`p-1 rounded-full ${isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'}`}>
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
               {ercIssues.length === 0 ? (
-                <div className="text-emerald-400 text-[11px] py-1">Sin observaciones normativas ni nodos aislados.</div>
+                <div className="text-[#16A34A] dark:text-[#30D158] text-[11.5px] py-1">Sin observaciones normativas ni nodos aislados.</div>
               ) : (
-                <div className="max-h-52 overflow-y-auto space-y-1">
+                <div className="max-h-52 overflow-y-auto space-y-1.5">
                   {ercIssues.map((iss) => (
                     <button
                       key={iss.id}
                       type="button"
                       onClick={() => handleFocusErcIssue(iss)}
-                      className="w-full text-left p-1.5 rounded-lg border border-slate-800 bg-slate-950/70 hover:border-amber-500/50 space-y-0.5"
+                      className={`w-full text-left p-2 rounded-xl border space-y-0.5 transition-colors ${
+                        isDark
+                          ? 'border-white/[0.08] bg-white/[0.03] hover:border-[#0A84FF]/50'
+                          : 'border-black/[0.06] bg-[#F5F5F7] hover:border-[#0066CC]/40'
+                      }`}
                     >
                       <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
-                        <span className={iss.severity === 'error' ? 'text-rose-400 font-bold' : 'text-amber-300 font-bold'}>{iss.code}</span>
-                        {iss.nodeId && <span className="text-sky-400">Ir al elemento →</span>}
+                        <span className={iss.severity === 'error' ? 'text-[#DC2626] dark:text-[#FF453A] font-semibold' : 'text-[#D97706] dark:text-[#FF9F0A] font-semibold'}>{iss.code}</span>
+                        {iss.nodeId && <span className="text-[#0066CC] dark:text-[#2997FF]">Ir al elemento →</span>}
                       </div>
-                      <div className="text-[11px] text-slate-200">{iss.message}</div>
+                      <div className="text-[11px]">{iss.message}</div>
                     </button>
                   ))}
                 </div>
@@ -660,10 +711,18 @@ export const SchematicView: React.FC = () => {
         {searchOpen && (
           <div
             ref={searchRef}
-            className="absolute top-2 left-2 sm:left-auto sm:right-2 z-50 w-72 rounded-xl border border-slate-700 bg-slate-900/95 text-slate-100 shadow-2xl p-2 space-y-1.5 text-xs"
+            className={`absolute top-3 left-3 sm:left-auto sm:right-3 z-50 w-72 rounded-2xl border backdrop-blur-xl p-2.5 space-y-2 text-xs ${
+              isDark
+                ? 'bg-[#1C1C1E]/95 border-white/[0.12] text-[#F5F5F7] shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+                : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.12)]'
+            }`}
           >
-            <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
-              <Search className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <div
+              className={`flex items-center gap-1.5 border rounded-xl px-2.5 py-1.5 ${
+                isDark ? 'bg-[#141416] border-white/[0.10]' : 'bg-[#F5F5F7] border-black/[0.06]'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5 opacity-55 shrink-0" />
               <input
                 type="text"
                 autoFocus
@@ -671,13 +730,15 @@ export const SchematicView: React.FC = () => {
                 placeholder="Buscar tag (KM1, Q1, S0)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent outline-none text-xs text-white"
+                className="w-full bg-transparent outline-none text-xs"
               />
-              <button type="button" onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => setSearchOpen(false)} className="opacity-60 hover:opacity-100">
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <div className="max-h-48 overflow-y-auto space-y-1">
+            <div className="max-h-48 overflow-y-auto space-y-0.5">
               {searchResults.length === 0 ? (
-                <div className="text-[11px] text-slate-400 px-1 py-1">Sin coincidencias</div>
+                <div className={`text-[11px] px-2 py-1.5 ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`}>Sin coincidencias</div>
               ) : (
                 searchResults.map((n) => (
                   <button
@@ -691,10 +752,12 @@ export const SchematicView: React.FC = () => {
                         rfInstanceRef.current?.fitView({ nodes: [{ id: n.id }], duration: 250, padding: 0.45 });
                       });
                     }}
-                    className="w-full text-left px-2 py-1 rounded hover:bg-slate-800 flex items-center justify-between gap-2"
+                    className={`w-full text-left px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${
+                      isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'
+                    }`}
                   >
-                    <span className="font-mono font-bold text-amber-300">{n.tag}</span>
-                    <span className="text-[10.5px] text-slate-400 truncate">{n.symbolId || n.category}</span>
+                    <span className="font-mono font-semibold text-[#0066CC] dark:text-[#2997FF]">{n.tag}</span>
+                    <span className={`text-[10.5px] truncate ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`}>{n.symbolId || n.category}</span>
                   </button>
                 ))
               )}
@@ -703,12 +766,18 @@ export const SchematicView: React.FC = () => {
         )}
 
         {multiSelectedIds.length >= 2 && (
-          <div className="absolute top-2 left-2 z-40 flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/95 border border-sky-500/60 text-white text-[11px] shadow-xl">
-            <span className="font-bold text-sky-300 mr-1">{multiSelectedIds.length} selec.:</span>
+          <div
+            className={`absolute top-3 left-3 z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-xl border text-[11px] ${
+              isDark
+                ? 'bg-[#1C1C1E]/95 border-white/[0.12] text-white shadow-xl'
+                : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-lg'
+            }`}
+          >
+            <span className="font-semibold text-[#0066CC] dark:text-[#2997FF] mr-1">{multiSelectedIds.length} selec.</span>
             <button
               type="button"
               onClick={() => alignSelectedNodes('h')}
-              className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-700 flex items-center gap-1 font-semibold"
+              className={`px-2 py-0.5 rounded-full flex items-center gap-1 font-medium ${isDark ? 'bg-white/[0.08] hover:bg-white/[0.15]' : 'bg-[#F5F5F7] hover:bg-black/[0.08]'}`}
               title="Alinear horizontalmente"
             >
               <AlignCenterHorizontal className="w-3 h-3" /> Alinear H
@@ -716,7 +785,7 @@ export const SchematicView: React.FC = () => {
             <button
               type="button"
               onClick={() => alignSelectedNodes('v')}
-              className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-700 flex items-center gap-1 font-semibold"
+              className={`px-2 py-0.5 rounded-full flex items-center gap-1 font-medium ${isDark ? 'bg-white/[0.08] hover:bg-white/[0.15]' : 'bg-[#F5F5F7] hover:bg-black/[0.08]'}`}
               title="Alinear verticalmente"
             >
               <AlignCenterVertical className="w-3 h-3" /> Alinear V
@@ -745,7 +814,7 @@ export const SchematicView: React.FC = () => {
               if (pt) setWireCursorPos(pt);
             }
           }}
-          className={`flex-1 relative h-full min-h-0 ${paperWhite ? 'bg-white text-slate-900' : 'bg-slate-950 text-slate-100'}`}
+          className={`flex-1 relative h-full min-h-0 ${paperWhite ? 'bg-[#FFFFFF] text-[#1D1D1F]' : 'bg-[#09090B] text-[#F5F5F7]'}`}
         >
           <CadeSheetFrame
             projectName={netlist.name || 'Esquema Eléctrico Industrial'}
@@ -758,7 +827,7 @@ export const SchematicView: React.FC = () => {
 
           {/* Banner flotante contextual en colocación o cableado */}
           {(wireStart || pendingSymbol) && !simRunning && (
-            <div className="absolute top-2.5 right-2.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-700 text-white font-mono text-[10px] font-bold shadow-lg max-w-[calc(100%-20px)]">
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0066CC] text-white font-medium text-[11px] shadow-lg max-w-[calc(100%-24px)]">
               <span className="truncate">
                 {wireStart
                   ? `Conectando desde ${wireStart.fromTapPoint ? 'empalme' : `:${wireStart.pinId}`} → clic en borne o cable`
@@ -766,7 +835,7 @@ export const SchematicView: React.FC = () => {
               </span>
               <button
                 onClick={() => { clearWireStart(); setPendingSymbol(null); setGhostPos(null); }}
-                className="p-0.5 rounded bg-cyan-900 hover:bg-cyan-950"
+                className="p-0.5 rounded-full bg-white/20 hover:bg-white/30"
                 title="Cancelar"
               >
                 <X className="w-3 h-3" />
@@ -779,7 +848,9 @@ export const SchematicView: React.FC = () => {
             <button
               type="button"
               onClick={() => { setSelectedNodeId(null); setMobilePaletteOpen(true); }}
-              className="md:hidden fixed right-3 bottom-16 z-30 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-xl touch-manipulation"
+              className={`md:hidden fixed right-3 bottom-16 z-30 flex items-center gap-1.5 px-4 py-2.5 rounded-full text-white font-medium text-xs shadow-xl touch-manipulation ${
+                isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+              }`}
             >
               <Plus className="w-4 h-4" /> Símbolos
             </button>
@@ -890,22 +961,34 @@ export const SchematicView: React.FC = () => {
             onDelete={deleteComponent} onDuplicate={duplicateSelected}
             onEditPlcLadder={(nodeId) => setEditingPlcNodeId(nodeId)}
             onClose={() => setSelectedNodeId(null)}
+            isDark={isDark}
           />
         )}
       </div>
 
       {timingOpen && (
-        <div className="shrink-0 h-28 bg-slate-950 border-t border-slate-800 px-3 py-1.5 flex flex-col gap-1">
-          <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-300">
-            <span className="font-bold text-indigo-300 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5" /> Cronograma Lógico ({trackedTimingNodes.length} señales · {(elapsedMs / 1000).toFixed(1)}s)
+        <div
+          className={`shrink-0 h-28 border-t px-4 py-2 flex flex-col gap-1.5 ${
+            isDark
+              ? 'bg-[#141416] border-white/[0.08] text-[#F5F5F7]'
+              : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+          }`}
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono">
+            <span className="font-semibold flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-[#0066CC] dark:text-[#2997FF]" />
+              Cronograma Lógico ({trackedTimingNodes.length} señales · {(elapsedMs / 1000).toFixed(1)}s)
             </span>
-            <button type="button" onClick={() => setTimingOpen(false)} className="text-slate-400 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+            <button type="button" onClick={() => setTimingOpen(false)} className="opacity-60 hover:opacity-100">
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
           {trackedTimingNodes.length === 0 ? (
-            <div className="text-[11px] text-slate-500">Agrega contactores, temporizadores o motores para visualizar ondas en simulación.</div>
+            <div className={`text-[11px] ${isDark ? 'text-[#86868B]' : 'text-[#6E6E73]'}`}>
+              Agrega contactores, temporizadores o motores para visualizar ondas en simulación.
+            </div>
           ) : (
-            <svg viewBox="0 0 600 84" preserveAspectRatio="none" className="w-full flex-1 bg-slate-900/70 rounded border border-slate-800">
+            <svg viewBox="0 0 600 84" preserveAspectRatio="none" className={`w-full flex-1 rounded-xl border ${isDark ? 'bg-[#0A0A0C] border-white/[0.08]' : 'bg-white border-black/[0.06]'}`}>
               {trackedTimingNodes.map((tn, rowIdx) => {
                 const rowH = 84 / trackedTimingNodes.length;
                 const yLow = (rowIdx + 1) * rowH - 3;
@@ -925,10 +1008,10 @@ export const SchematicView: React.FC = () => {
                   segs.push('H 594');
                   dPath = segs.join(' ');
                 }
-                const colors = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#f87171'];
+                const colors = ['#0066CC', '#D97706', '#16A34A', '#E11D48', '#7C3AED', '#0891B2'];
                 return (
                   <g key={tn.id}>
-                    <text x={4} y={yLow - 1} fontSize={8} fontWeight="bold" fill={colors[rowIdx % colors.length]} fontFamily="monospace">
+                    <text x={6} y={yLow - 1} fontSize={8} fontWeight="bold" fill={colors[rowIdx % colors.length]} fontFamily="monospace">
                       {tn.tag}
                     </text>
                     <path d={dPath} fill="none" stroke={colors[rowIdx % colors.length]} strokeWidth={1.6} />

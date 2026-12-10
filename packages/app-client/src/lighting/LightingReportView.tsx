@@ -200,36 +200,46 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
     }
   };
 
-  const inputCls = `mt-0.5 w-full px-2 py-1 rounded-lg border text-xs ${
-    isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+  const inputCls = `mt-1 w-full px-2.5 py-1.5 rounded-xl border text-xs outline-none transition-colors ${
+    isDark
+      ? 'bg-[#1C1C1E] border-white/[0.12] text-[#F5F5F7] focus:border-[#0A84FF]'
+      : 'bg-white border-black/[0.10] text-[#1D1D1F] focus:border-[#0066CC]'
   }`;
 
+  const subtleBtn = isDark
+    ? 'bg-white/[0.06] border-white/[0.08] text-[#E5E5EA] hover:bg-white/[0.12]'
+    : 'bg-white border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.04]';
+
   return (
-    <div className={`flex flex-col flex-1 h-full min-h-0 overflow-hidden animate-view-enter ${isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+    <div className={`flex flex-col flex-1 h-full min-h-0 overflow-hidden animate-view-enter ${isDark ? 'bg-[#000000] text-[#F5F5F7]' : 'bg-[#FFFFFF] text-[#1D1D1F]'}`}>
       {/* Barra Superior de Acciones y Exportación */}
-      <div className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b shrink-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b shrink-0 backdrop-blur-xl ${
+        isDark ? 'bg-[#141416]/90 border-white/[0.08]' : 'bg-[#F5F5F7]/90 border-black/[0.06]'
+      }`}>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setEditorOpen((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 ${
+            className={`h-8 px-3 rounded-full border text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${
               editorOpen
-                ? 'bg-sky-600/20 border-sky-500/50 text-sky-400'
-                : isDark ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                ? isDark ? 'bg-[#0A84FF] border-transparent text-white' : 'bg-[#0066CC] border-transparent text-white'
+                : subtleBtn
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             {editorOpen ? 'Ocultar Editor' : 'Editar Rótulo / Textos'}
           </button>
 
-          <div className={`flex items-center rounded-lg border p-0.5 text-xs font-bold ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-300'}`}>
+          <div className={`flex items-center rounded-full border p-0.5 text-[11.5px] font-medium ${
+            isDark ? 'bg-white/[0.06] border-white/[0.08]' : 'bg-black/[0.05] border-transparent'
+          }`}>
             <button
               type="button"
               onClick={() => setPreviewMode('plan')}
-              className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition ${
+              className={`px-3 py-1 rounded-full flex items-center gap-1.5 transition-all ${
                 previewMode === 'plan'
-                  ? 'bg-sky-600 text-white'
-                  : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                  ? isDark ? 'bg-[#2C2C2E] text-white shadow-sm' : 'bg-white text-[#1D1D1F] shadow-sm'
+                  : isDark ? 'text-[#A1A1A6] hover:text-white' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
               <Compass className="w-3.5 h-3.5" /> Plano IRAM A3
@@ -237,21 +247,21 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
             <button
               type="button"
               onClick={() => setPreviewMode('report')}
-              className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition ${
+              className={`px-3 py-1 rounded-full flex items-center gap-1.5 transition-all ${
                 previewMode === 'report'
-                  ? 'bg-amber-500 text-slate-950'
-                  : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                  ? isDark ? 'bg-[#2C2C2E] text-white shadow-sm' : 'bg-white text-[#1D1D1F] shadow-sm'
+                  : isDark ? 'text-[#A1A1A6] hover:text-white' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
               <Eye className="w-3.5 h-3.5" /> Documento Memoria
             </button>
           </div>
 
-          <div className={`hidden sm:flex items-center gap-1 rounded-lg border px-1.5 py-1 text-xs font-mono ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-300'}`}>
+          <div className={`hidden sm:flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-mono tabular-nums ${subtleBtn}`}>
             <button type="button" aria-label="Reducir zoom vista previa" onClick={() => setPreviewZoom((z) => Math.max(55, z - 15))}>
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="w-10 text-center font-bold">{previewZoom}%</span>
+            <span className="w-10 text-center font-medium">{previewZoom}%</span>
             <button type="button" aria-label="Aumentar zoom vista previa" onClick={() => setPreviewZoom((z) => Math.min(180, z + 15))}>
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -263,7 +273,9 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
             type="button"
             disabled={exporting !== null}
             onClick={handleDownloadPdf}
-            className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+            className={`h-8 px-3.5 rounded-full disabled:opacity-60 text-white text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${
+              isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+            }`}
           >
             <FileDown className="w-3.5 h-3.5" />
             {exporting === 'pdf' ? 'Generando...' : 'Descargar PDF'}
@@ -272,7 +284,7 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
             type="button"
             disabled={exporting !== null}
             onClick={handleDownloadDocx}
-            className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+            className={`h-8 px-3 rounded-full border disabled:opacity-60 text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${subtleBtn}`}
           >
             <FileText className="w-3.5 h-3.5" />
             {exporting === 'docx' ? 'Generando...' : 'Descargar Word (.docx)'}
@@ -282,43 +294,43 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
             <button
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 ${
-                isDark ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
-              }`}
+              className={`h-8 px-3 rounded-full border text-[11.5px] font-medium flex items-center gap-1 transition-colors ${subtleBtn}`}
             >
-              Más <ChevronDown className="w-3.5 h-3.5" />
+              Más <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </button>
             {moreOpen && (
-              <div className={`absolute right-0 top-full mt-1 w-48 rounded-xl border shadow-2xl p-1.5 space-y-1 z-40 text-xs ${
-                isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-300 text-slate-800'
+              <div className={`absolute right-0 top-full mt-1.5 w-52 rounded-2xl border backdrop-blur-xl p-1.5 space-y-0.5 z-40 text-xs ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 border-white/[0.12] text-[#F5F5F7] shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+                  : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.12)]'
               }`}>
                 <button
                   type="button"
                   disabled={exporting !== null}
                   onClick={() => { setMoreOpen(false); void handleDownloadPlanOnlyPdf(); }}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left font-semibold ${
-                    isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left font-medium ${
+                    isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'
                   }`}
                 >
-                  <FileDown className="w-3.5 h-3.5 text-amber-400" /> Solo Plano (.pdf)
+                  <FileDown className="w-3.5 h-3.5 opacity-70" /> Solo Plano (.pdf)
                 </button>
                 <button
                   type="button"
                   onClick={() => { setMoreOpen(false); void handleDownloadDxf(); }}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left font-semibold ${
-                    isDark ? 'hover:bg-slate-800 text-emerald-400' : 'hover:bg-slate-100 text-emerald-700'
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left font-medium ${
+                    isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'
                   }`}
                 >
-                  <FileCode2 className="w-3.5 h-3.5" /> AutoCAD (.dxf)
+                  <FileCode2 className="w-3.5 h-3.5 opacity-70" /> AutoCAD (.dxf)
                 </button>
                 <button
                   type="button"
                   onClick={() => { setMoreOpen(false); handleDownloadBomCsv(); }}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left font-semibold ${
-                    isDark ? 'hover:bg-slate-800 text-sky-400' : 'hover:bg-slate-100 text-sky-700'
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left font-medium ${
+                    isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.05]'
                   }`}
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5" /> Cómputo CSV
+                  <FileSpreadsheet className="w-3.5 h-3.5 opacity-70" /> Cómputo CSV
                 </button>
               </div>
             )}
@@ -327,11 +339,13 @@ export const LightingReportView: React.FC<LightingReportViewProps> = ({
       </div>
 
       {/* Cuerpo Principal: Panel Editor + Vista Previa Documental / Plano */}
-      <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden p-2.5 gap-2.5">
+      <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden p-3 gap-3">
         {editorOpen && (
-          <aside className={`w-full lg:w-80 xl:w-96 rounded-xl border p-3 space-y-3 overflow-y-auto shrink-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <aside className={`w-full lg:w-80 xl:w-96 rounded-2xl border p-4 space-y-3 overflow-y-auto shrink-0 ${
+            isDark ? 'bg-[#141416] border-white/[0.08]' : 'bg-[#F5F5F7] border-black/[0.06]'
+          }`}>
             <div className="space-y-2">
-              <div className={`text-[11px] font-bold uppercase ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+              <div className={`text-[10.5px] font-semibold uppercase tracking-[0.06em] ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
                 1. Carátula y Rótulo IRAM 4508
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">

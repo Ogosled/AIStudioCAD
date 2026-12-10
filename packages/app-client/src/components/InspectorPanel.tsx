@@ -16,6 +16,7 @@ export interface InspectorPanelProps {
   onDuplicate: () => void;
   onEditPlcLadder?: (nodeId: string) => void;
   onClose?: () => void;
+  isDark?: boolean;
 }
 
 function describeParentRole(n: Component): string {
@@ -33,6 +34,7 @@ function describeParentRole(n: Component): string {
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   selectedNode, allNodes, wires, onUpdate, onRenameTag, onToggleContactType, onToggleAction, onRotate, onDelete, onDuplicate, onEditPlcLadder, onClose,
+  isDark = false,
 }) => {
   const sym = getSymbolById(selectedNode.symbolId || selectedNode.category);
   const pins = sym?.pins && sym.pins.length > 0 ? sym.pins : selectedNode.pins || [];
@@ -123,51 +125,105 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const elapsedSec = Number(selectedNode.state['elapsedSec'] || 0);
   const timerPct = Math.min(100, Math.round((elapsedSec / delaySec) * 100));
 
+  const fieldCls = isDark
+    ? 'w-full px-2.5 py-1.5 rounded-xl bg-[#1C1C1E] border border-white/[0.12] text-[#F5F5F7] text-[11.5px] outline-none focus:border-[#0A84FF]'
+    : 'w-full px-2.5 py-1.5 rounded-xl bg-white border border-black/[0.10] text-[#1D1D1F] text-[11.5px] outline-none focus:border-[#0066CC]';
+
+  const sectionCls = isDark
+    ? 'bg-[#1C1C1E]/80 border border-white/[0.08] rounded-2xl p-3 space-y-2'
+    : 'bg-[#F5F5F7] border border-black/[0.05] rounded-2xl p-3 space-y-2';
+
+  const labelCls = isDark ? 'text-[10.5px] font-medium text-[#A1A1A6]' : 'text-[10.5px] font-medium text-[#6E6E73]';
+
+  const iconActionCls = isDark
+    ? 'p-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7] transition-colors'
+    : 'p-1.5 rounded-full bg-black/[0.05] hover:bg-black/[0.10] text-[#1D1D1F] transition-colors';
+
   return (
-    <aside className="flex flex-col fixed bottom-[52px] inset-x-0 max-h-[55dvh] rounded-t-2xl border-t md:rounded-none md:border-t-0 md:static md:max-h-none md:w-64 md:border-l border-slate-300 bg-slate-100 text-slate-900 p-2.5 text-xs space-y-2 overflow-y-auto z-40 shrink-0 shadow-2xl md:shadow-none">
-      <div className="font-bold uppercase text-emerald-800 flex items-center justify-between border-b border-slate-300 pb-1.5">
-        <span className="flex items-center gap-1 truncate"><Tag className="w-3.5 h-3.5 shrink-0" /> {selectedNode.tag}</span>
-        <div className="flex gap-1 shrink-0">
+    <aside
+      className={`flex flex-col fixed bottom-[52px] inset-x-0 max-h-[55dvh] rounded-t-3xl border-t md:absolute md:top-3 md:right-3 md:bottom-3 md:left-auto md:max-h-none md:w-[276px] md:rounded-2xl md:border p-3.5 text-xs space-y-3 overflow-y-auto z-40 shrink-0 backdrop-blur-2xl ${
+        isDark
+          ? 'bg-[#141416]/95 border-white/[0.10] text-[#F5F5F7] shadow-[0_16px_42px_rgba(0,0,0,0.6)]'
+          : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.10)]'
+      }`}
+    >
+      {/* Cabecera limpia del Inspector Flotante */}
+      <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isDark ? 'bg-[#0A84FF]/20 text-[#2997FF]' : 'bg-[#0066CC]/10 text-[#0066CC]'}`}>
+            <Tag className="w-3.5 h-3.5" />
+          </span>
+          <span className="font-semibold text-[13px] tracking-tight truncate">{selectedNode.tag}</span>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
           {canManuallyToggle && (
-            <button onClick={() => onToggleAction(selectedNode.id)} title="Accionar" className="p-1.5 md:p-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white"><Power className="w-3.5 h-3.5 md:w-3 md:h-3" /></button>
+            <button
+              onClick={() => onToggleAction(selectedNode.id)}
+              title="Accionar"
+              className="p-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white transition-colors"
+            >
+              <Power className="w-3.5 h-3.5" />
+            </button>
           )}
-          <button onClick={onDuplicate} title="Duplicar (Ctrl+D)" className="p-1.5 md:p-1 rounded bg-sky-600 hover:bg-sky-500 text-white"><Copy className="w-3.5 h-3.5 md:w-3 md:h-3" /></button>
-          <button onClick={() => onRotate(selectedNode.id)} title="Rotar 90° (R)" className="p-1.5 md:p-1 rounded bg-slate-700 hover:bg-slate-600 text-white"><RotateCw className="w-3.5 h-3.5 md:w-3 md:h-3" /></button>
-          <button onClick={() => onDelete(selectedNode.id)} aria-label="Eliminar componente" title="Eliminar (Supr)" className="p-2 md:p-1 rounded bg-red-600 hover:bg-red-500 text-white touch-manipulation"><Trash2 className="w-4 h-4 md:w-3 md:h-3" /></button>
+          <button onClick={onDuplicate} title="Duplicar (Ctrl+D)" className={iconActionCls}>
+            <Copy className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={() => onRotate(selectedNode.id)} title="Rotar 90° (R)" className={iconActionCls}>
+            <RotateCw className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onDelete(selectedNode.id)}
+            aria-label="Eliminar componente"
+            title="Eliminar (Supr)"
+            className={`p-1.5 rounded-full transition-colors touch-manipulation ${
+              isDark ? 'bg-[#FF453A]/15 text-[#FF453A] hover:bg-[#FF453A] hover:text-white' : 'bg-[#DC2626]/10 text-[#DC2626] hover:bg-[#DC2626] hover:text-white'
+            }`}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
           {onClose && (
-            <button onClick={onClose} aria-label="Cerrar inspector" title="Cerrar inspector" className="p-2 md:p-1 rounded bg-slate-300 hover:bg-slate-400 text-slate-800 touch-manipulation"><X className="w-4 h-4 md:w-3 md:h-3" /></button>
+            <button onClick={onClose} aria-label="Cerrar inspector" title="Cerrar inspector" className={`${iconActionCls} touch-manipulation`}>
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="block">
-          <span className="text-slate-600 text-[10px] font-bold uppercase">Identificador (Tag IEC):</span>
-          <div className="flex gap-1 mt-0.5">
+      {/* Identificación IEC */}
+      <div className="space-y-2">
+        <label className="block space-y-1">
+          <span className={labelCls}>Identificador (Tag IEC)</span>
+          <div className="flex gap-1.5">
             <input
               type="text"
               value={tagDraft}
               onChange={(e) => setTagDraft(e.target.value)}
               onBlur={commitTag}
               onKeyDown={(e) => { if (e.key === 'Enter') commitTag(); }}
-              className="flex-1 px-2 py-1 rounded bg-white border border-slate-400 text-slate-900 font-mono font-bold"
+              className={`${fieldCls} font-mono font-semibold`}
             />
             {tagDraft.trim() !== selectedNode.tag && (
-              <button onClick={commitTag} title="Aplicar etiqueta y actualizar vinculados" className="px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+              <button
+                onClick={commitTag}
+                title="Aplicar etiqueta y actualizar vinculados"
+                className="px-2.5 rounded-xl bg-[#0066CC] hover:bg-[#0055B3] text-white font-medium"
+              >
                 <Check className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </label>
-        <label className="block">
-          <span className="text-slate-600 text-[10px] font-bold uppercase flex items-center gap-1"><Link2 className="w-3 h-3 text-sky-700" /> Vincular a Tag Padre:</span>
-          <div className="flex gap-1 mt-0.5">
+        <label className="block space-y-1">
+          <span className={`${labelCls} flex items-center gap-1`}>
+            <Link2 className="w-3 h-3 opacity-70" /> Vincular a Tag Padre
+          </span>
+          <div className="flex gap-1.5">
             <select
               value={selectedNode.linkedTag || ''}
               onChange={(e) => applyParentLink(e.target.value)}
-              className="flex-1 px-1.5 py-1 rounded bg-white border border-slate-400 text-slate-900 font-mono text-[11px] min-w-0"
+              className={`${fieldCls} flex-1 min-w-0 font-mono text-[11px]`}
             >
-              <option value="">-- Sin vínculo --</option>
+              <option value="">Sin vínculo</option>
               {parentOptions.map((p) => (
                 <option key={p.tag} value={p.tag}>{p.tag} ({p.role})</option>
               ))}
@@ -179,74 +235,78 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               onChange={(e) => setLinkDraft(e.target.value)}
               onBlur={() => { if (linkDraft.trim() !== (selectedNode.linkedTag || '')) applyParentLink(linkDraft); }}
               onKeyDown={(e) => { if (e.key === 'Enter') applyParentLink(linkDraft); }}
-              className="w-16 px-1.5 py-1 rounded bg-white border border-slate-400 text-slate-900 font-mono text-[11px]"
+              className={`${fieldCls} !w-16 font-mono text-[11px]`}
             />
           </div>
         </label>
       </div>
 
-      {/* Sección Obligatoria: PARÁMETROS TÉCNICOS Y ELÉCTRICOS */}
-      <div className="bg-white border border-slate-300 rounded p-2 space-y-1.5">
-        <div className="text-[10px] font-bold uppercase text-sky-900 border-b border-slate-200 pb-0.5">
-          PARÁMETROS TÉCNICOS Y ELÉCTRICOS
+      {/* Parámetros Técnicos y Eléctricos */}
+      <div className={sectionCls}>
+        <div className={`text-[10px] font-semibold uppercase tracking-[0.06em] pb-1.5 border-b ${isDark ? 'text-[#A1A1A6] border-white/[0.06]' : 'text-[#6E6E73] border-black/[0.06]'}`}>
+          Parámetros Técnicos y Eléctricos
         </div>
 
         {isSensor && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <button
               onClick={() => onToggleAction(selectedNode.id)}
-              className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded font-bold text-[11px] text-white transition ${
-                sensorActuated ? 'bg-emerald-600 hover:bg-emerald-500 shadow' : 'bg-slate-700 hover:bg-slate-600'
+              className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-medium text-[11.5px] text-white transition-colors ${
+                sensorActuated
+                  ? 'bg-[#16A34A] hover:bg-[#15803D]'
+                  : isDark
+                    ? 'bg-[#2C2C2E] hover:bg-[#3A3A3C]'
+                    : 'bg-[#1D1D1F] hover:bg-[#3A3A3C]'
               }`}
             >
               <Radio className="w-3.5 h-3.5" />
               {sensorActuated ? 'Sensor ACTIVO (Desactivar)' : 'Detectar / Activar Sensor'}
             </button>
             {symId !== 'limit-switch' && (
-              <div className="flex items-center justify-between text-[10px] bg-slate-50 border border-slate-200 rounded px-2 py-1">
-                <span className="font-semibold text-slate-600">Lógica Sensor:</span>
+              <div className={`flex items-center justify-between text-[11px] rounded-xl px-2.5 py-1.5 border ${isDark ? 'bg-[#141416] border-white/[0.06]' : 'bg-white border-black/[0.06]'}`}>
+                <span className={labelCls}>Lógica Sensor</span>
                 <button
                   onClick={() => onToggleContactType?.(selectedNode.id)}
-                  className={`px-2 py-0.5 rounded font-mono font-bold text-white ${isNcContact ? 'bg-rose-600' : 'bg-sky-700'}`}
+                  className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold text-white ${isNcContact ? 'bg-[#DC2626]' : 'bg-[#0066CC]'}`}
                 >
                   {isNcContact ? 'NC (Cerrado Reposo)' : 'NA (Abierto Reposo)'}
                 </button>
               </div>
             )}
-            <div className="text-[10px] text-slate-600 font-mono">
+            <div className={`text-[10.5px] font-mono ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
               Vinculados a {selectedNode.tag}:{' '}
-              <span className="font-bold text-sky-800">{relatedNodes.length} contacto(s)</span>
+              <span className={`font-semibold ${isDark ? 'text-[#2997FF]' : 'text-[#0066CC]'}`}>{relatedNodes.length} contacto(s)</span>
             </div>
           </div>
         )}
 
         {isContactBlock && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] bg-slate-50 border border-slate-200 rounded px-2 py-1">
-              <span className="font-semibold text-slate-600">Contacto:</span>
+          <div className="space-y-2">
+            <div className={`flex items-center justify-between text-[11px] rounded-xl px-2.5 py-1.5 border ${isDark ? 'bg-[#141416] border-white/[0.06]' : 'bg-white border-black/[0.06]'}`}>
+              <span className={labelCls}>Contacto</span>
               <button
                 onClick={() => onToggleContactType?.(selectedNode.id)}
-                className={`px-2 py-0.5 rounded font-mono font-bold text-white ${isNcContact ? 'bg-rose-600 hover:bg-rose-500' : 'bg-sky-700 hover:bg-sky-600'}`}
+                className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold text-white ${isNcContact ? 'bg-[#DC2626]' : 'bg-[#0066CC]'}`}
               >
                 {isNcContact ? 'NC ↔ Cambiar a NA' : 'NA ↔ Cambiar a NC'}
               </button>
             </div>
             {parentDevice && parentDevice.category.startsWith('timer') && symId.startsWith('aux-contact') && (
-              <label className="block">
-                <span className="text-[10px] text-slate-600">Acción respecto al Temporizador ({parentDevice.tag}):</span>
+              <label className="block space-y-1">
+                <span className={labelCls}>Acción respecto al Temporizador ({parentDevice.tag})</span>
                 <select
                   value={String(selectedNode.state['contactMode'] || 'timed')}
                   onChange={(e) => setStateField('contactMode', e.target.value)}
-                  className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono text-[10.5px]"
+                  className={`${fieldCls} font-mono text-[11px]`}
                 >
                   <option value="timed">Temporizado (Retardado KT)</option>
                   <option value="instantaneous">Instantáneo (Al energizar A1-A2)</option>
                 </select>
               </label>
             )}
-            <div className="text-[10px] font-mono bg-slate-50 border border-slate-200 rounded px-2 py-1 flex justify-between">
-              <span className="text-slate-600">Padre ({rootTag}):</span>
-              <span className={`font-bold ${parentDevice ? 'text-emerald-700' : 'text-amber-700'}`}>
+            <div className={`text-[10.5px] font-mono rounded-xl px-2.5 py-1.5 border flex justify-between ${isDark ? 'bg-[#141416] border-white/[0.06]' : 'bg-white border-black/[0.06]'}`}>
+              <span className={labelCls}>Padre ({rootTag})</span>
+              <span className={`font-semibold ${parentDevice ? 'text-[#16A34A]' : 'text-[#D97706]'}`}>
                 {parentDevice ? describeParentRole(parentDevice) : 'Sin padre en hoja'}
               </span>
             </div>
@@ -254,16 +314,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isContactorOrRelay && (
-          <div className="space-y-1.5">
-            <label className="block">
-              <span className="text-[10px] text-slate-600">Tensión Bobina (A1-A2):</span>
-              <select value={String(selectedNode.state['coilVoltage'] || '220V AC')} onChange={(e) => setStateField('coilVoltage', e.target.value)} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono">
+          <div className="space-y-2">
+            <label className="block space-y-1">
+              <span className={labelCls}>Tensión Bobina (A1-A2)</span>
+              <select value={String(selectedNode.state['coilVoltage'] || '220V AC')} onChange={(e) => setStateField('coilVoltage', e.target.value)} className={`${fieldCls} font-mono`}>
                 {['24V DC', '24V AC', '110V AC', '220V AC', '380V AC'].map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
-            <label className="block">
-              <span className="text-[10px] text-slate-600">Corriente Nominal AC-3:</span>
-              <select value={String(selectedNode.state['ac3Amps'] || '18A')} onChange={(e) => setStateField('ac3Amps', e.target.value)} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono">
+            <label className="block space-y-1">
+              <span className={labelCls}>Corriente Nominal AC-3</span>
+              <select value={String(selectedNode.state['ac3Amps'] || '18A')} onChange={(e) => setStateField('ac3Amps', e.target.value)} className={`${fieldCls} font-mono`}>
                 {['9A', '12A', '18A', '25A', '32A', '50A'].map((c) => <option key={c} value={c}>{c} (AC-3)</option>)}
               </select>
             </label>
@@ -271,27 +331,29 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isBreaker && (
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              <label className="block">
-                <span className="text-[10px] text-slate-600">Curva Disparo:</span>
-                <select value={String(selectedNode.state['tripCurve'] || 'C')} onChange={(e) => setStateField('tripCurve', e.target.value)} className="w-full px-1 py-0.5 border border-slate-300 rounded font-mono font-bold">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className={labelCls}>Curva Disparo</span>
+                <select value={String(selectedNode.state['tripCurve'] || 'C')} onChange={(e) => setStateField('tripCurve', e.target.value)} className={`${fieldCls} font-mono font-semibold`}>
                   {['B', 'C', 'D', 'MA'].map((c) => <option key={c} value={c}>Curva {c}</option>)}
                 </select>
               </label>
-              <label className="block">
-                <span className="text-[10px] text-slate-600">Calibre In (A):</span>
-                <input type="number" step="1" value={Number(selectedNode.state['irAmps'] ?? 16)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" />
+              <label className="block space-y-1">
+                <span className={labelCls}>Calibre In (A)</span>
+                <input type="number" step="1" value={Number(selectedNode.state['irAmps'] ?? 16)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} />
               </label>
             </div>
             {cat === 'motor_breaker_qm' && (Number(selectedNode.state['thermalLoadPct'] || 0) > 0 || Boolean(selectedNode.state['tripped'])) && (
-              <div className="flex items-center justify-between text-[10px] font-mono bg-amber-50 px-1.5 py-1 rounded border border-amber-300 text-amber-900">
+              <div className={`flex items-center justify-between text-[10.5px] font-mono px-2.5 py-1.5 rounded-xl border ${
+                isDark ? 'bg-[#FF9F0A]/15 border-[#FF9F0A]/40 text-[#FF9F0A]' : 'bg-amber-50 border-amber-300 text-amber-900'
+              }`}>
                 <span>Térmico I²t: {Number(selectedNode.state['thermalLoadPct'] || 0)}%</span>
                 {Boolean(selectedNode.state['tripped']) && (
                   <button
                     type="button"
                     onClick={() => onUpdate(selectedNode.id, { state: { ...selectedNode.state, tripped: false, thermalAccumulatorJ: 0, thermalLoadPct: 0 } })}
-                    className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold"
+                    className="px-2 py-0.5 rounded-full bg-[#16A34A] text-white font-semibold"
                   >
                     Rearmar
                   </button>
@@ -302,15 +364,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isThermal && (
-          <div className="space-y-1.5">
-            <label className="block">
-              <span className="text-[10px] text-slate-600">Dial Regulación Térmica Ir (A):</span>
-              <input type="number" step="0.5" value={Number(selectedNode.state['irAmps'] ?? 9.0)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono font-bold" />
+          <div className="space-y-2">
+            <label className="block space-y-1">
+              <span className={labelCls}>Dial Regulación Térmica Ir (A)</span>
+              <input type="number" step="0.5" value={Number(selectedNode.state['irAmps'] ?? 9.0)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
             </label>
-            <div className="text-[10px] font-mono text-slate-600">
-              Acumulador I²t: <span className="font-bold text-amber-700">{Number(selectedNode.state['thermalAccumulatorJ'] || 0).toFixed(1)} / {Number(selectedNode.state['tripThresholdJ'] || 8)} J</span>
+            <div className={`text-[10.5px] font-mono tabular-nums ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
+              Acumulador I²t: <span className="font-semibold text-[#D97706]">{Number(selectedNode.state['thermalAccumulatorJ'] || 0).toFixed(1)} / {Number(selectedNode.state['tripThresholdJ'] || 8)} J</span>
             </div>
-            <button onClick={() => onToggleAction(selectedNode.id)} className={`w-full flex items-center justify-center gap-1 py-1 px-2 rounded font-bold text-[11px] text-white ${selectedNode.state['tripped'] ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-red-600 hover:bg-red-500'}`}>
+            <button onClick={() => onToggleAction(selectedNode.id)} className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-medium text-[11px] text-white ${selectedNode.state['tripped'] ? 'bg-[#16A34A] hover:bg-[#15803D]' : 'bg-[#DC2626] hover:bg-[#B91C1C]'}`}>
               <AlertOctagon className="w-3.5 h-3.5" />
               {selectedNode.state['tripped'] ? 'Rearmar Relé (Cerrar 95-96)' : 'Simular Disparo Test (95-96)'}
             </button>
@@ -318,18 +380,36 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isMotor && (
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              <label className="block"><span className="text-[10px] text-slate-600">Potencia (kW/HP):</span><input type="number" step="0.5" value={Number(selectedNode.state['powerKw'] ?? 4.0)} onChange={(e) => setStateField('powerKw', Number(e.target.value))} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" /></label>
-              <label className="block"><span className="text-[10px] text-slate-600">Tensión (V):</span><select value={Number(selectedNode.state['voltageV'] ?? 380)} onChange={(e) => setStateField('voltageV', Number(e.target.value))} className="w-full px-1 py-0.5 border border-slate-300 rounded font-mono">{[220, 380, 440].map((v) => <option key={v} value={v}>{v}V</option>)}</select></label>
-              <label className="block"><span className="text-[10px] text-slate-600">Corriente In (A):</span><input type="number" step="0.5" value={Number(selectedNode.ratedCurrentA ?? selectedNode.state['nominalCurrentA'] ?? 9.0)} onChange={(e) => onUpdate(selectedNode.id, { ratedCurrentA: Number(e.target.value), state: { ...selectedNode.state, nominalCurrentA: Number(e.target.value) } })} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" /></label>
-              <label className="block"><span className="text-[10px] text-slate-600">Velocidad (RPM):</span><input type="number" step="25" value={Number(selectedNode.state['nominalRpm'] ?? 1475)} onChange={(e) => setStateField('nominalRpm', Number(e.target.value))} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" /></label>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1"><span className={labelCls}>Potencia (kW)</span><input type="number" step="0.5" value={Number(selectedNode.state['powerKw'] ?? 4.0)} onChange={(e) => setStateField('powerKw', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
+              <label className="block space-y-1"><span className={labelCls}>Tensión (V)</span><select value={Number(selectedNode.state['voltageV'] ?? 380)} onChange={(e) => setStateField('voltageV', Number(e.target.value))} className={`${fieldCls} font-mono`}>{[220, 380, 440].map((v) => <option key={v} value={v}>{v}V</option>)}</select></label>
+              <label className="block space-y-1"><span className={labelCls}>Corriente In (A)</span><input type="number" step="0.5" value={Number(selectedNode.ratedCurrentA ?? selectedNode.state['nominalCurrentA'] ?? 9.0)} onChange={(e) => onUpdate(selectedNode.id, { ratedCurrentA: Number(e.target.value), state: { ...selectedNode.state, nominalCurrentA: Number(e.target.value) } })} className={`${fieldCls} font-mono tabular-nums`} /></label>
+              <label className="block space-y-1"><span className={labelCls}>Velocidad (RPM)</span><input type="number" step="25" value={Number(selectedNode.state['nominalRpm'] ?? 1475)} onChange={(e) => setStateField('nominalRpm', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
             </div>
-            <button onClick={() => setStateField('mechanicalOverload', !selectedNode.state['mechanicalOverload'])} className={`w-full flex items-center justify-center gap-1 py-1 px-2 rounded font-bold text-[10px] text-white transition ${selectedNode.state['mechanicalOverload'] ? 'bg-amber-600 animate-pulse' : 'bg-slate-800 hover:bg-amber-700'}`}>
+            <button
+              onClick={() => setStateField('mechanicalOverload', !selectedNode.state['mechanicalOverload'])}
+              className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-medium text-[11px] transition-colors ${
+                selectedNode.state['mechanicalOverload']
+                  ? 'bg-[#D97706] text-white animate-pulse'
+                  : isDark
+                    ? 'bg-white/[0.08] hover:bg-white/[0.14] text-[#F5F5F7]'
+                    : 'bg-white border border-black/[0.08] hover:bg-black/[0.04] text-[#1D1D1F]'
+              }`}
+            >
               <Flame className="w-3.5 h-3.5" />
               {selectedNode.state['mechanicalOverload'] ? 'Sobrecarga Activa (Disparando F1...)' : 'Aplicar Sobrecarga Mecánica en Vivo'}
             </button>
-            <button onClick={() => setStateField('simulateInrush', !selectedNode.state['simulateInrush'])} className={`w-full flex items-center justify-center gap-1 py-1 px-2 rounded font-bold text-[10px] border transition ${selectedNode.state['simulateInrush'] ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'}`}>
+            <button
+              onClick={() => setStateField('simulateInrush', !selectedNode.state['simulateInrush'])}
+              className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-medium text-[11px] border transition-colors ${
+                selectedNode.state['simulateInrush']
+                  ? 'bg-[#0066CC] border-transparent text-white'
+                  : isDark
+                    ? 'bg-white/[0.06] border-white/[0.08] text-[#D1D1D6] hover:bg-white/[0.12]'
+                    : 'bg-white border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.04]'
+              }`}
+            >
               <Radio className="w-3.5 h-3.5" />
               {selectedNode.state['simulateInrush'] ? 'Pico Arranque Inrush ON (5.2×In)' : 'Simular Pico de Arranque (Inrush)'}
             </button>
@@ -337,10 +417,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isTimer && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {cat !== 'timer_star_delta' && (
-              <label className="block">
-                <span className="text-[10px] text-slate-600 flex items-center gap-1"><Timer className="w-3 h-3 text-sky-700" /> Modo Temporización:</span>
+              <label className="block space-y-1">
+                <span className={`${labelCls} flex items-center gap-1`}><Timer className="w-3 h-3" /> Modo Temporización</span>
                 <select
                   value={cat === 'timer_off_delay' || symId === 'coil-timer-off' ? 'timer_off_delay' : 'timer_on_delay'}
                   onChange={(e) => {
@@ -348,58 +428,64 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     const nextSym = nextCat === 'timer_off_delay' ? 'coil-timer-off' : 'coil-timer-on';
                     onUpdate(selectedNode.id, { category: nextCat, symbolId: nextSym });
                   }}
-                  className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono text-[10.5px]"
+                  className={`${fieldCls} font-mono text-[11px]`}
                 >
                   <option value="timer_on_delay">ON-Delay (Retardo Conexión TON)</option>
                   <option value="timer_off_delay">OFF-Delay (Retardo Desconexión TOF)</option>
                 </select>
               </label>
             )}
-            <label className="block">
-              <span className="text-[10px] text-slate-600">Tiempo de Retardo KT (s):</span>
-              <input type="number" min="0.5" max="120" step="0.5" value={delaySec} onChange={(e) => setStateField('delaySec', Number(e.target.value))} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono font-bold" />
+            <label className="block space-y-1">
+              <span className={labelCls}>Tiempo de Retardo KT (s)</span>
+              <input type="number" min="0.5" max="120" step="0.5" value={delaySec} onChange={(e) => setStateField('delaySec', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
             </label>
-            <div className="space-y-0.5">
-              <div className="flex justify-between text-[9.5px] font-mono">
-                <span>{selectedNode.state['timing'] ? '⏳ CONTANDO' : selectedNode.state['done'] ? '✔ SALIDA ACTIVA' : 'En reposo'}</span>
-                <span className="font-bold">{elapsedSec.toFixed(1)}s / {delaySec}s</span>
+            <div className="space-y-1">
+              <div className="flex justify-between text-[10px] font-mono tabular-nums">
+                <span>{selectedNode.state['timing'] ? 'Contando...' : selectedNode.state['done'] ? 'Salida activa' : 'En reposo'}</span>
+                <span className="font-semibold">{elapsedSec.toFixed(1)}s / {delaySec}s</span>
               </div>
-              <div className="w-full h-1.5 bg-slate-200 rounded overflow-hidden">
+              <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.10]' : 'bg-black/[0.08]'}`}>
                 <div
-                  className={`h-full transition-all ${selectedNode.state['done'] ? 'bg-emerald-600' : 'bg-amber-500'}`}
+                  className={`h-full transition-all ${selectedNode.state['done'] ? 'bg-[#16A34A]' : 'bg-[#0066CC]'}`}
                   style={{ width: `${selectedNode.state['done'] && !selectedNode.state['timing'] ? 100 : timerPct}%` }}
                 />
               </div>
             </div>
-            <div className="text-[10px] font-mono text-slate-600">
-              Contactos vinculados: <span className="font-bold text-sky-800">{relatedNodes.length}</span>
+            <div className={`text-[10.5px] font-mono ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
+              Contactos vinculados: <span className={`font-semibold ${isDark ? 'text-[#2997FF]' : 'text-[#0066CC]'}`}>{relatedNodes.length}</span>
             </div>
           </div>
         )}
 
         {cat === 'plc_module' && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[10px] font-mono">
-              <span className="font-bold text-slate-700">Estado PLC:</span>
-              <span className={`px-1.5 py-0.5 rounded font-bold ${selectedNode.state['powered'] ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'}`}>
+            <div className="flex items-center justify-between text-[10.5px] font-mono">
+              <span className={labelCls}>Estado PLC</span>
+              <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
+                selectedNode.state['powered']
+                  ? 'bg-[#16A34A] text-white'
+                  : isDark ? 'bg-white/[0.10] text-[#A1A1A6]' : 'bg-black/[0.08] text-[#6E6E73]'
+              }`}>
                 {selectedNode.state['powered'] ? 'RUN · 230V OK' : 'STOP / SIN 230V'}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1 font-mono text-[9.5px]">
+            <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
               {['I1', 'I2', 'I3', 'I4'].map((k) => {
                 const on = Boolean((selectedNode.state['inputs'] as Record<string, boolean>)?.[k]);
-                return <div key={k} className={`text-center py-0.5 rounded font-bold ${on ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>{k}</div>;
+                return <div key={k} className={`text-center py-1 rounded-lg font-semibold ${on ? 'bg-[#16A34A] text-white' : isDark ? 'bg-white/[0.07] text-[#86868B]' : 'bg-black/[0.06] text-[#6E6E73]'}`}>{k}</div>;
               })}
               {['Q1', 'Q2', 'Q3', 'Q4'].map((k) => {
                 const on = Boolean((selectedNode.state['outputs'] as Record<string, boolean>)?.[k]);
-                return <div key={k} className={`text-center py-0.5 rounded font-bold ${on ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 text-slate-600'}`}>{k}</div>;
+                return <div key={k} className={`text-center py-1 rounded-lg font-semibold ${on ? 'bg-[#D97706] text-white' : isDark ? 'bg-white/[0.07] text-[#86868B]' : 'bg-black/[0.06] text-[#6E6E73]'}`}>{k}</div>;
               })}
             </div>
             {onEditPlcLadder && (
               <button
                 type="button"
                 onClick={() => onEditPlcLadder(selectedNode.id)}
-                className="w-full py-1.5 px-2 rounded bg-sky-700 hover:bg-sky-600 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow"
+                className={`w-full py-2 px-3 rounded-xl text-white font-medium text-[11.5px] flex items-center justify-center gap-1.5 transition-colors ${
+                  isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+                }`}
               >
                 <Cpu className="w-3.5 h-3.5" /> Editar Programa Ladder
               </button>
@@ -408,17 +494,36 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {isPilot && (
-          <label className="block"><span className="text-[10px] text-slate-600">Color de Lente Óptico:</span><select value={String(selectedNode.state['color'] || 'green')} onChange={(e) => setStateField('color', e.target.value)} className="w-full px-1.5 py-0.5 border border-slate-300 rounded font-semibold"><option value="green">Verde (Marcha)</option><option value="red">Rojo (Parada/Alarma)</option><option value="amber">Ámbar (Disparo F1)</option><option value="blue">Azul (Reset)</option><option value="white">Blanco (Fase)</option></select></label>
+          <label className="block space-y-1">
+            <span className={labelCls}>Color de Lente Óptico</span>
+            <select value={String(selectedNode.state['color'] || 'green')} onChange={(e) => setStateField('color', e.target.value)} className={fieldCls}>
+              <option value="green">Verde (Marcha)</option>
+              <option value="red">Rojo (Parada/Alarma)</option>
+              <option value="amber">Ámbar (Disparo F1)</option>
+              <option value="blue">Azul (Reset)</option>
+              <option value="white">Blanco (Fase)</option>
+            </select>
+          </label>
         )}
       </div>
 
-      <div className="bg-white border border-slate-300 rounded p-2 space-y-1">
-        <div className="text-[10px] font-bold uppercase text-slate-700 border-b border-slate-200 pb-0.5">Bornes Normativos ({pinConnections.length})</div>
-        <div className="space-y-1 max-h-36 overflow-y-auto">
+      {/* Bornes Normativos */}
+      <div className={sectionCls}>
+        <div className={`text-[10px] font-semibold uppercase tracking-[0.06em] pb-1.5 border-b ${isDark ? 'text-[#A1A1A6] border-white/[0.06]' : 'text-[#6E6E73] border-black/[0.06]'}`}>
+          Bornes Normativos ({pinConnections.length})
+        </div>
+        <div className="space-y-1 max-h-40 overflow-y-auto">
           {pinConnections.map((p: { pinId: string; targets: string[] }) => (
-            <div key={p.pinId} className="flex items-center justify-between text-[10px] font-mono bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">
-              <span className="font-bold text-slate-900">Borne {p.pinId}</span>
-              <span className={p.targets.length > 0 ? 'text-emerald-700 font-semibold truncate max-w-[125px]' : 'text-slate-400 italic'}>{p.targets.length > 0 ? `→ ${p.targets.join(', ')}` : 'Libre'}</span>
+            <div
+              key={p.pinId}
+              className={`flex items-center justify-between text-[10.5px] font-mono px-2.5 py-1.5 rounded-xl border ${
+                isDark ? 'bg-[#141416] border-white/[0.06]' : 'bg-white border-black/[0.05]'
+              }`}
+            >
+              <span className="font-semibold">Borne {p.pinId}</span>
+              <span className={p.targets.length > 0 ? 'text-[#16A34A] font-medium truncate max-w-[125px]' : isDark ? 'text-[#636366] italic' : 'text-[#86868B] italic'}>
+                {p.targets.length > 0 ? `→ ${p.targets.join(', ')}` : 'Libre'}
+              </span>
             </div>
           ))}
         </div>

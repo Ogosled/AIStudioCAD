@@ -61,8 +61,8 @@ const WorkspaceContent: React.FC = () => {
 
   return (
     <div
-      className={`flex flex-col w-screen h-[100dvh] overflow-hidden ${
-        isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
+      className={`flex flex-col w-screen h-[100dvh] overflow-hidden antialiased transition-colors duration-200 ${
+        isDark ? 'bg-[#000000] text-[#F5F5F7]' : 'bg-[#FFFFFF] text-[#1D1D1F]'
       }`}
     >
       {activeModule !== 'home' && <TopBar />}
@@ -92,8 +92,10 @@ const WorkspaceContent: React.FC = () => {
       {activeModule === 'automation' && (
         <nav
           aria-label="Navegación Móvil Automatización"
-          className={`md:hidden grid grid-cols-4 border-t shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
-            isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-white border-slate-300 text-slate-700'
+          className={`md:hidden grid grid-cols-4 border-t backdrop-blur-xl shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
+            isDark
+              ? 'bg-[#141416]/90 border-white/[0.08] text-white/60'
+              : 'bg-white/90 border-black/[0.08] text-[#1D1D1F]/60'
           }`}
         >
           {(
@@ -107,8 +109,8 @@ const WorkspaceContent: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold touch-manipulation transition-colors ${
-                item.active ? 'text-sky-400 bg-sky-500/10' : ''
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium touch-manipulation transition-colors ${
+                item.active ? (isDark ? 'text-[#2997FF]' : 'text-[#0066CC]') : ''
               }`}
             >
               {item.icon}
@@ -122,8 +124,10 @@ const WorkspaceContent: React.FC = () => {
       {activeModule === 'lighting' && (
         <nav
           aria-label="Navegación Móvil Luminotecnia"
-          className={`md:hidden grid grid-cols-3 border-t shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
-            isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-white border-slate-300 text-slate-700'
+          className={`md:hidden grid grid-cols-3 border-t backdrop-blur-xl shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
+            isDark
+              ? 'bg-[#141416]/90 border-white/[0.08] text-white/60'
+              : 'bg-white/90 border-black/[0.08] text-[#1D1D1F]/60'
           }`}
         >
           {(
@@ -136,8 +140,8 @@ const WorkspaceContent: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setLightingTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold touch-manipulation transition-colors ${
-                item.active ? 'text-amber-400 bg-amber-500/10' : ''
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium touch-manipulation transition-colors ${
+                item.active ? (isDark ? 'text-[#2997FF]' : 'text-[#0066CC]') : ''
               }`}
             >
               {item.icon}

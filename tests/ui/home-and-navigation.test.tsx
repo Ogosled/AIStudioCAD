@@ -15,6 +15,8 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
     const user = userEvent.setup();
     render(<App />);
 
+    expect(screen.getByRole('heading', { name: 'Ingeniería eléctrica. Sin fricción.', level: 1 })).toBeTruthy();
+    expect(screen.queryByText(/Normativa IEC, IRAM y AEA 90364 en un solo entorno/i)).toBeNull();
     expect(screen.getByText('Automatización y Tableros')).toBeTruthy();
     expect(screen.getByText('Luminotecnia 3D')).toBeTruthy();
     expect(screen.getByText('Cálculo Eléctrico AEA')).toBeTruthy();
@@ -39,6 +41,23 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
     await user.click(screen.getByRole('button', { name: /Abrir Automatización/i }));
     expect(await screen.findByTitle('Mostrar/ocultar paleta de símbolos')).toBeTruthy();
     expect(screen.queryByText('Red OK')).toBeNull();
+  });
+
+  it('Navega desde la barra superior minimalista y rechaza archivos .cadproj inválidos sin romper la vista', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Navegación directa desde barra superior hacia Cálculo AEA
+    await user.click(screen.getByRole('button', { name: /^Cálculo AEA$/i }));
+    expect(await screen.findByText(/Uso Circuito:/i)).toBeTruthy();
+
+    // Volver a Inicio y probar carga de archivo corrupto
+    await user.click(screen.getByTitle('Volver a la página de Inicio'));
+    expect(screen.getByRole('button', { name: /Abrir proyecto/i })).toBeTruthy();
+    const fileInput = screen.getByLabelText('Seleccionar archivo de proyecto') as HTMLInputElement;
+    const badFile = new File(['{corrupto'], 'roto.cadproj', { type: 'application/json' });
+    await user.upload(fileInput, badFile);
+    expect(await screen.findByText(/Archivo \.cadproj inválido/i)).toBeTruthy();
   });
 
   it('ModuleErrorBoundary captura errores de módulo y permite Volver a Inicio', async () => {
