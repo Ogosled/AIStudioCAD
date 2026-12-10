@@ -21,6 +21,9 @@ import {
   Activity,
   AlignCenterHorizontal,
   AlignCenterVertical,
+  Tag,
+  Spline,
+  Workflow,
 } from 'lucide-react';
 import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
 import { runSchematicErc, type ErcIssue } from '../schematic/schematicErc';
@@ -30,7 +33,15 @@ import type { PlcLadderRung } from '@cad/simulation-engine';
 import type { SymbolMeta, Component } from '@cad/shared-schemas';
 import { useCadStore } from '../store/useCadStore';
 import { getNextCorrelativeTag } from '../store/cadHelpers';
-import { computeSchematicWireRoutes, getNodePinWorldPos, pointsToSvgPath, type Point } from '../schematic/schematicWireRouter';
+import {
+  buildInteractiveOrthoPreview,
+  buildNetSummaries,
+  computeSchematicWireRoutes,
+  getNodePinWorldPos,
+  getSymbolDimensions,
+  pointsToSvgPath,
+  type Point,
+} from '../schematic/schematicWireRouter';
 import { computeCrossReferences } from '../schematic/crossReferences';
 import { ElectricalSymbolNode, type ElectricalNodeData } from './ElectricalSymbolNode';
 import { OrthogonalWireEdge, type OrthogonalEdgeData } from './OrthogonalWireEdge';
@@ -40,6 +51,7 @@ import { CadeToolbar } from './CadeToolbar';
 import { CadeSheetFrame } from './CadeSheetFrame';
 import { InspectorPanel } from './InspectorPanel';
 import { PlcLadderEditorModal } from './PlcLadderEditorModal';
+import { showToast } from '../utils/toastBus';
 
 const nodeTypes = { electrical: ElectricalSymbolNode };
 const edgeTypes = { orthogonal: OrthogonalWireEdge };
@@ -55,6 +67,7 @@ interface WireStartState {
   nodeId: string;
   pinId: string;
   fromTapPoint?: Point;
+  waypoints: Point[];
 }
 
 export const SchematicView: React.FC = () => {
@@ -89,6 +102,11 @@ export const SchematicView: React.FC = () => {
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
   const [timingOpen, setTimingOpen] = useState<boolean>(false);
   const [timingSamples, setTimingSamples] = useState<{ tMs: number; signals: Record<string, boolean> }[]>([]);
+  const [showWireLabels, setShowWireLabels] = useState<boolean>(true);
+  const [showJumpOvers, setShowJumpOvers] = useState<boolean>(true);
+  const [hoveredNetId, setHoveredNetId] = useState<string | null>(null);
+  const [pinnedNetId, setPinnedNetId] = useState<string | null>(null);
+  const activeNetId = pinnedNetId ?? hoveredNetId;
 
   const handleFocusErcIssue = useCallback((issue: ErcIssue) => {
     setErcOpen(false);
@@ -144,7 +162,27 @@ export const SchematicView: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if ((e.ctrlKey || e.metaKey) && ['d', 'v'].includes(e.key.toLowerCase())) { e.preventDefault(); duplicateSelected(); return; }
-      if (e.key === 'Escape') { setPendingSymbol(null); setGhostPos(null); setPendingRotation(0); clearWireStart(); setToolMode('select'); setMultiSelectedIds([]); return; }
+      if (e.key === 'Escape') {
+        setPendingSymbol(null);
+        setGhostPos(null);
+        setPendingRotation(0);
+        clearWireStart();
+        setPinnedNetId(null);
+        setHoveredNetId(null);
+        setToolMode('select');
+        setMultiSelectedIds([]);
+        return;
+      }
+      if (e.key === 'Backspace' && wireStartRef.current && wireStartRef.current.waypoints.length > 0) {
+        e.preventDefault();
+        const trimmed: WireStartState = {
+          ...wireStartRef.current,
+          waypoints: wireStartRef.current.waypoints.slice(0, -1),
+        };
+        wireStartRef.current = trimmed;
+        setWireStart(trimmed);
+        return;
+      }
       if (e.key === 'r' || e.key === 'R') {
         if (pendingSymbol) { setPendingRotation((r) => (r + 90) % 360); return; }
         if (selectedNodeId) rotateComponent(selectedNodeId);
@@ -221,35 +259,55 @@ export const SchematicView: React.FC = () => {
   const handlePinClick = useCallback((nodeId: string, pinId: string) => {
     const prev = wireStartRef.current;
     if (!prev) {
-      const st = { nodeId, pinId };
+      const st: WireStartState = { nodeId, pinId, waypoints: [] };
       wireStartRef.current = st;
       setWireStart(st);
       return;
     }
     clearWireStart();
     if (prev.nodeId !== nodeId || prev.pinId !== pinId || prev.fromTapPoint) {
+      let manualWaypoints: Point[] | undefined;
+      if (prev.waypoints.length > 0) {
+        const startNode = netlist.nodes.find((n) => n.id === prev.nodeId);
+        const endNode = netlist.nodes.find((n) => n.id === nodeId);
+        const startPos = prev.fromTapPoint || (startNode ? getNodePinWorldPos(startNode, prev.pinId, dragPositionsRef.current).pos : null);
+        const endPos = endNode ? getNodePinWorldPos(endNode, pinId, dragPositionsRef.current).pos : null;
+        if (startPos && endPos) {
+          manualWaypoints = buildInteractiveOrthoPreview(startPos, prev.waypoints, endPos);
+        }
+      }
       addWire({
         fromNode: prev.nodeId,
         fromPin: prev.pinId,
         toNode: nodeId,
         toPin: pinId,
         ...(prev.fromTapPoint ? { fromTapPoint: prev.fromTapPoint } : {}),
+        ...(manualWaypoints && manualWaypoints.length >= 2 ? { waypoints: manualWaypoints } : {}),
       });
     }
-  }, [addWire, clearWireStart]);
+  }, [addWire, clearWireStart, netlist.nodes]);
 
   const handleTapWire = useCallback((targetWireIndex: number, tapPoint: Point) => {
     const prev = wireStartRef.current;
     if (!prev) return;
     clearWireStart();
+    let manualWaypoints: Point[] | undefined;
+    if (prev.waypoints.length > 0) {
+      const startNode = netlist.nodes.find((n) => n.id === prev.nodeId);
+      const startPos = prev.fromTapPoint || (startNode ? getNodePinWorldPos(startNode, prev.pinId, dragPositionsRef.current).pos : null);
+      if (startPos) {
+        manualWaypoints = buildInteractiveOrthoPreview(startPos, prev.waypoints, tapPoint);
+      }
+    }
     connectWireTap({
       fromNode: prev.nodeId,
       fromPin: prev.pinId,
       targetWireIndex,
       tapPoint,
       ...(prev.fromTapPoint ? { fromTapPoint: prev.fromTapPoint } : {}),
+      ...(manualWaypoints && manualWaypoints.length >= 2 ? { waypoints: manualWaypoints } : {}),
     });
-  }, [connectWireTap, clearWireStart]);
+  }, [connectWireTap, clearWireStart, netlist.nodes]);
 
   const handleStartWireFromTap = useCallback((sourceWireIndex: number, tapPoint: Point) => {
     const w = netlist.wires[sourceWireIndex];
@@ -272,7 +330,7 @@ export const SchematicView: React.FC = () => {
         anchorPin = w.fromPin;
       }
     }
-    const nextStart: WireStartState = { nodeId: anchorNode, pinId: anchorPin, fromTapPoint: tapPoint };
+    const nextStart: WireStartState = { nodeId: anchorNode, pinId: anchorPin, fromTapPoint: tapPoint, waypoints: [] };
     wireStartRef.current = nextStart;
     setWireStart(nextStart);
     setWireCursorPos(tapPoint);
@@ -301,6 +359,64 @@ export const SchematicView: React.FC = () => {
 
   const crossRefMap = useMemo(() => computeCrossReferences(netlist), [netlist]);
 
+  const localWirePotentials = useMemo(
+    () =>
+      sheetWireEntries.reduce<Record<number, typeof simResult.wirePotentials[number]>>((acc, e, localIdx) => {
+        acc[localIdx] = simResult.wirePotentials[e.origIdx];
+        return acc;
+      }, {}),
+    [sheetWireEntries, simResult.wirePotentials]
+  );
+
+  const routedWires = useMemo(
+    () =>
+      computeSchematicWireRoutes(
+        sheetNodes,
+        sheetWireEntries.map((e) => e.w),
+        localWirePotentials,
+        dragPositions
+      ),
+    [sheetNodes, sheetWireEntries, localWirePotentials, dragPositions]
+  );
+
+  const netSummaries = useMemo(
+    () => buildNetSummaries(sheetNodes, sheetWireEntries.map((e) => e.w), routedWires, localWirePotentials),
+    [sheetNodes, sheetWireEntries, routedWires, localWirePotentials]
+  );
+
+  const activeNetSummary = useMemo(
+    () => (activeNetId ? netSummaries.get(activeNetId) ?? null : null),
+    [activeNetId, netSummaries]
+  );
+
+  const connectedPinsByNode = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const add = (nid: string, pid: string) => {
+      if (!map.has(nid)) map.set(nid, new Set());
+      map.get(nid)!.add(pid);
+    };
+    for (const { w } of sheetWireEntries) {
+      add(w.fromNode, w.fromPin);
+      add(w.toNode, w.toPin);
+    }
+    return map;
+  }, [sheetWireEntries]);
+
+  const highlightedPinsByNode = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (!activeNetSummary) return map;
+    for (const ep of activeNetSummary.endpoints) {
+      const list = map.get(ep.nodeId) || [];
+      list.push(ep.pinId);
+      map.set(ep.nodeId, list);
+    }
+    return map;
+  }, [activeNetSummary]);
+
+  const handleTogglePinNet = useCallback((netId: string | null) => {
+    setPinnedNetId((prev) => (prev === netId ? null : netId));
+  }, []);
+
   const rfNodes: Node[] = useMemo(() => {
     return sheetNodes.map((n, idx) => {
       const sym = (n.symbolId ? getSymbolById(n.symbolId) : undefined) || getDefaultSymbolForCategory(n.category);
@@ -317,9 +433,24 @@ export const SchematicView: React.FC = () => {
       const isShorted = simResult.hasShortCircuit && n.category.includes('contactor') && Boolean(n.state['energized']);
       const motorStatus = simResult.motorStates[n.id];
       const crossRefCols = (crossRefMap.get(n.id) || []).map((e) => e.summary);
+      const nodeConn = connectedPinsByNode.get(n.id);
+      const nodeHi = highlightedPinsByNode.get(n.id);
       const data: ElectricalNodeData = {
-        comp: n, isSelected: n.id === selectedNodeId, isActive, isShorted, simRunning, paperWhite, crossRefCols,
-        motorStatus, activePinStart: wireStart, onDirectToggle: toggleComponentAction, onMomentaryPress: setMomentaryPress, onPinClick: handlePinClick,
+        comp: n,
+        isSelected: n.id === selectedNodeId,
+        isActive,
+        isShorted,
+        simRunning,
+        paperWhite,
+        crossRefCols,
+        motorStatus,
+        activePinStart: wireStart,
+        connectedPins: nodeConn ? Array.from(nodeConn) : [],
+        highlightedPins: nodeHi,
+        isDimmedByNet: Boolean(activeNetSummary && !nodeHi),
+        onDirectToggle: toggleComponentAction,
+        onMomentaryPress: setMomentaryPress,
+        onPinClick: handlePinClick,
       };
       return {
         id: n.id,
@@ -332,21 +463,7 @@ export const SchematicView: React.FC = () => {
         data,
       };
     });
-  }, [sheetNodes, crossRefMap, dragPositions, measuredVer, selectedNodeId, multiSelectedIds, simResult, simRunning, paperWhite, wireStart, toggleComponentAction, setMomentaryPress, handlePinClick]);
-
-  const routedWires = useMemo(
-    () =>
-      computeSchematicWireRoutes(
-        sheetNodes,
-        sheetWireEntries.map((e) => e.w),
-        sheetWireEntries.reduce<Record<number, typeof simResult.wirePotentials[number]>>((acc, e, localIdx) => {
-          acc[localIdx] = simResult.wirePotentials[e.origIdx];
-          return acc;
-        }, {}),
-        dragPositions
-      ),
-    [sheetNodes, sheetWireEntries, simResult.wirePotentials, dragPositions]
-  );
+  }, [sheetNodes, crossRefMap, dragPositions, measuredVer, selectedNodeId, multiSelectedIds, simResult, simRunning, paperWhite, wireStart, connectedPinsByNode, highlightedPinsByNode, activeNetSummary, toggleComponentAction, setMomentaryPress, handlePinClick]);
 
   const rfEdges: Edge[] = useMemo(() => {
     const pinDegree = new Map<string, number>(), nodeMap = new Map(sheetNodes.map((n) => [n.id, n]));
@@ -356,6 +473,7 @@ export const SchematicView: React.FC = () => {
     }
     return sheetWireEntries.map(({ w, origIdx }, localIdx) => {
       const route = routedWires[localIdx];
+      const isHiNet = Boolean(activeNetId && route?.netId === activeNetId);
       return {
         id: `w-${origIdx}`, type: 'orthogonal', source: w.fromNode, sourceHandle: w.fromPin, target: w.toNode, targetHandle: w.toPin,
         data: {
@@ -366,15 +484,25 @@ export const SchematicView: React.FC = () => {
           hasWireStart: Boolean(wireStart),
           points: route?.points,
           junctionPoints: route?.junctionPoints,
+          crossingPoints: route?.crossingPoints,
+          netId: route?.netId,
+          netLabel: route?.netLabel,
+          labelPoint: route?.labelPoint,
+          showWireLabels,
+          showJumpOvers,
+          isHighlightedNet: isHiNet,
+          isDimmed: Boolean(activeNetId && !isHiNet),
           isManual: route?.isManual,
           bendX: w.bendX || 0, bendY: w.bendY || 0,
+          onHoverNet: setHoveredNetId,
+          onSelectNet: handleTogglePinNet,
           onUpdateWireBend: updateWireBend, onUpdateWireWaypoints: updateWireWaypoints,
           onDeleteWire: deleteWire, onShiftBend: shiftWireBend, onBranchWire: branchFromWire,
           onTapWire: handleTapWire, onStartWireFromTap: handleStartWireFromTap,
         } satisfies OrthogonalEdgeData,
       };
     });
-  }, [sheetNodes, sheetWireEntries, routedWires, simResult.wirePotentials, paperWhite, toolMode, simRunning, wireStart, updateWireBend, updateWireWaypoints, deleteWire, shiftWireBend, branchFromWire, handleTapWire, handleStartWireFromTap]);
+  }, [sheetNodes, sheetWireEntries, routedWires, simResult.wirePotentials, paperWhite, toolMode, simRunning, wireStart, activeNetId, showWireLabels, showJumpOvers, handleTogglePinNet, updateWireBend, updateWireWaypoints, deleteWire, shiftWireBend, branchFromWire, handleTapWire, handleStartWireFromTap]);
 
   const handleNodesChange = useCallback((changes: NodeChange[]) => {
     let dimChanged = false;
@@ -478,15 +606,50 @@ export const SchematicView: React.FC = () => {
     if (!activeGuidePos) return { xs: [] as number[], ys: [] as number[] };
     const xs = new Set<number>();
     const ys = new Set<number>();
-    for (const n of netlist.nodes) {
+    const draggedNode = sheetNodes.find((n) => n.id === activeGuidePos.id);
+    const activePinsX: number[] = [activeGuidePos.x];
+    const activePinsY: number[] = [activeGuidePos.y];
+    if (draggedNode) {
+      const dims = getSymbolDimensions(draggedNode);
+      activePinsX.push(Math.round(activeGuidePos.x + dims.width / 2));
+      activePinsY.push(Math.round(activeGuidePos.y + dims.height / 2));
+      const sym = (draggedNode.symbolId ? getSymbolById(draggedNode.symbolId) : undefined) || getDefaultSymbolForCategory(draggedNode.category);
+      for (const p of sym?.pins || []) {
+        const wp = getNodePinWorldPos(draggedNode, p.id, { [draggedNode.id]: { x: activeGuidePos.x, y: activeGuidePos.y } }).pos;
+        activePinsX.push(wp.x);
+        activePinsY.push(wp.y);
+      }
+    } else if (pendingSymbol) {
+      activePinsX.push(Math.round(activeGuidePos.x + (pendingSymbol.widthPx || 80) / 2));
+      activePinsY.push(Math.round(activeGuidePos.y + (pendingSymbol.heightPx || 80) / 2));
+      for (const p of pendingSymbol.pins || []) {
+        activePinsX.push(activeGuidePos.x + p.x);
+        activePinsY.push(activeGuidePos.y + p.y);
+      }
+    }
+
+    for (const n of sheetNodes) {
       if (n.id === activeGuidePos.id) continue;
       const nx = n.x ?? 0;
       const ny = n.y ?? 0;
-      if (Math.abs(nx - activeGuidePos.x) <= 2) xs.add(activeGuidePos.x);
-      if (Math.abs(ny - activeGuidePos.y) <= 2) ys.add(activeGuidePos.y);
+      const dims = getSymbolDimensions(n);
+      const otherXs = [nx, Math.round(nx + dims.width / 2)];
+      const otherYs = [ny, Math.round(ny + dims.height / 2)];
+      const sym = (n.symbolId ? getSymbolById(n.symbolId) : undefined) || getDefaultSymbolForCategory(n.category);
+      for (const p of sym?.pins || []) {
+        const wp = getNodePinWorldPos(n, p.id).pos;
+        otherXs.push(wp.x);
+        otherYs.push(wp.y);
+      }
+      for (const ax of activePinsX) {
+        if (otherXs.some((ox) => Math.abs(ox - ax) <= 2)) xs.add(ax);
+      }
+      for (const ay of activePinsY) {
+        if (otherYs.some((oy) => Math.abs(oy - ay) <= 2)) ys.add(ay);
+      }
     }
-    return { xs: Array.from(xs), ys: Array.from(ys) };
-  }, [activeGuidePos, netlist.nodes]);
+    return { xs: Array.from(xs).slice(0, 4), ys: Array.from(ys).slice(0, 4) };
+  }, [activeGuidePos, sheetNodes, pendingSymbol]);
 
   const ghostComp = useMemo<Component | null>(() => {
     if (!pendingSymbol || !ghostPos) return null;
@@ -500,22 +663,19 @@ export const SchematicView: React.FC = () => {
     };
   }, [pendingSymbol, ghostPos, pendingRotation, netlist.nodes]);
 
-  const rubberWirePath = useMemo(() => {
-    if (!wireStart || !wireCursorPos || simRunning) return null;
+  const rubberWirePts = useMemo(() => {
+    if (!wireStart || simRunning) return null;
     let startPos = wireStart.fromTapPoint;
     if (!startPos) {
       const startNode = netlist.nodes.find((n) => n.id === wireStart.nodeId);
       if (!startNode) return null;
       startPos = getNodePinWorldPos(startNode, wireStart.pinId, dragPositions).pos;
     }
-    const midY = Math.round(((startPos.y + wireCursorPos.y) / 2) / 10) * 10;
-    return pointsToSvgPath([
-      startPos,
-      { x: startPos.x, y: midY },
-      { x: wireCursorPos.x, y: midY },
-      wireCursorPos,
-    ]);
+    if (!wireCursorPos && wireStart.waypoints.length === 0) return null;
+    return buildInteractiveOrthoPreview(startPos, wireStart.waypoints, wireCursorPos);
   }, [wireStart, wireCursorPos, simRunning, netlist.nodes, dragPositions]);
+
+  const rubberWirePath = useMemo(() => (rubberWirePts ? pointsToSvgPath(rubberWirePts) : null), [rubberWirePts]);
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden select-none">
@@ -627,6 +787,56 @@ export const SchematicView: React.FC = () => {
           title="Cronograma lógico de señales en vivo"
         >
           <Activity className="w-3 h-3" /> <span className="hidden sm:inline">Cronograma</span>
+        </button>
+
+        <div className={`h-3.5 w-px mx-0.5 shrink-0 ${isDark ? 'bg-white/[0.10]' : 'bg-black/[0.10]'}`} />
+
+        <button
+          type="button"
+          aria-pressed={showWireLabels}
+          onClick={() => setShowWireLabels((v) => !v)}
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            showWireLabels
+              ? isDark ? 'bg-[#0A84FF]/20 text-[#60A5FA] border-[#0A84FF]/35' : 'bg-[#0071E3]/10 text-[#0071E3] border-[#0071E3]/25'
+              : isDark
+                ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+                : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
+          }`}
+          title="Mostrar u ocultar numeración equipotencial de cables (IEC)"
+        >
+          <Tag className="w-3 h-3" /> <span className="hidden sm:inline">N° Cables</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={showJumpOvers}
+          onClick={() => setShowJumpOvers((v) => !v)}
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            showJumpOvers
+              ? isDark ? 'bg-[#0A84FF]/20 text-[#60A5FA] border-[#0A84FF]/35' : 'bg-[#0071E3]/10 text-[#0071E3] border-[#0071E3]/25'
+              : isDark
+                ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+                : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
+          }`}
+          title="Mostrar arcos de salto en cruces de conductores distintos"
+        >
+          <Spline className="w-3 h-3" /> <span className="hidden sm:inline">Saltos</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            resetAllWireRoutes();
+            showToast('Conductores reordenados automáticamente', 'success');
+          }}
+          className={`px-2.5 py-1 rounded-full border font-medium flex items-center gap-1 shrink-0 transition-colors ${
+            isDark
+              ? 'bg-white/[0.05] hover:bg-white/[0.10] text-[#D1D1D6] border-white/[0.08]'
+              : 'bg-white hover:bg-black/[0.04] text-[#1D1D1F] border-black/[0.08]'
+          }`}
+          title="Recalcular auto-ruteo ortogonal ordenado en toda la hoja"
+        >
+          <Workflow className="w-3 h-3" /> <span className="hidden md:inline">Ordenar Cables</span>
         </button>
 
         {simRunning && Object.keys(simResult.motorStates).length > 0 && (
@@ -825,21 +1035,59 @@ export const SchematicView: React.FC = () => {
             sheetLabel={`${activeSheetIndex + 1}/${sheets.length}`}
           />
 
-          {/* Banner flotante contextual en colocación o cableado */}
+          {/* Banner flotante contextual en colocación o cableado paso a paso (estilo CADe_SIMU) */}
           {(wireStart || pendingSymbol) && !simRunning && (
-            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0066CC] text-white font-medium text-[11px] shadow-lg max-w-[calc(100%-24px)]">
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0071E3] text-white font-medium text-[11px] shadow-lg max-w-[calc(100%-24px)]">
               <span className="truncate">
                 {wireStart
-                  ? `Conectando desde ${wireStart.fromTapPoint ? 'empalme' : `:${wireStart.pinId}`} → clic en borne o cable`
+                  ? `Cable desde ${wireStart.fromTapPoint ? 'empalme' : `:${wireStart.pinId}`} · Clic en hoja fija esquina 90°${wireStart.waypoints.length > 0 ? ` (${wireStart.waypoints.length})` : ''} · Clic en borne o cable conecta`
                   : `Ubicando ${pendingSymbol?.name} — Toca la hoja para soltar`}
               </span>
               <button
                 onClick={() => { clearWireStart(); setPendingSymbol(null); setGhostPos(null); }}
                 className="p-0.5 rounded-full bg-white/20 hover:bg-white/30"
-                title="Cancelar"
+                title="Cancelar (Esc)"
               >
                 <X className="w-3 h-3" />
               </button>
+            </div>
+          )}
+
+          {/* HUD flotante de inspección de red eléctrica (Rayos X: muestra Red + bornes conectados) */}
+          {activeNetSummary && !wireStart && (
+            <div
+              role="status"
+              aria-label="Inspección de red eléctrica activa"
+              className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border backdrop-blur-xl text-[11.5px] shadow-lg max-w-[calc(100%-24px)] ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 border-white/[0.14] text-[#F5F5F7]'
+                  : 'bg-white/95 border-black/[0.09] text-[#1D1D1F]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[#0071E3] dark:text-[#38bdf8] shrink-0">
+                <span className="w-2 h-2 rounded-full bg-[#0071E3] dark:bg-[#38bdf8]" />
+                Red {activeNetSummary.label}
+              </span>
+              {activeNetSummary.potential !== 'FLOATING' && (
+                <span className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-semibold shrink-0 ${
+                  isDark ? 'bg-white/[0.08] text-[#D1D1D6]' : 'bg-[#F5F6F9] text-[#3A3A3C]'
+                }`}>
+                  {activeNetSummary.potential}
+                </span>
+              )}
+              <span className={`font-mono truncate ${isDark ? 'text-[#D1D1D6]' : 'text-[#3A3A3C]'}`}>
+                {activeNetSummary.summaryText}
+              </span>
+              {pinnedNetId && (
+                <button
+                  type="button"
+                  onClick={() => setPinnedNetId(null)}
+                  className={`p-0.5 rounded-full shrink-0 ${isDark ? 'hover:bg-white/[0.12]' : 'hover:bg-black/[0.07]'}`}
+                  title="Cerrar inspección de red (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           )}
 
@@ -887,8 +1135,27 @@ export const SchematicView: React.FC = () => {
               const found = netlist.nodes.find((c) => c.id === n.id);
               if (found?.category === 'plc_module') setEditingPlcNodeId(found.id);
             }}
+            onPaneContextMenu={(e) => {
+              if (wireStartRef.current) {
+                e.preventDefault();
+                clearWireStart();
+              }
+            }}
             onPaneClick={(e) => {
-              if (wireStartRef.current) clearWireStart();
+              if (wireStartRef.current && !simRunning) {
+                // Dibujo ortogonal paso a paso estilo CADe_SIMU: cada clic en hoja fija una esquina 90°
+                const pt = screenToFlowSnapped(e.clientX, e.clientY, null);
+                if (pt) {
+                  const nextState: WireStartState = {
+                    ...wireStartRef.current,
+                    waypoints: [...wireStartRef.current.waypoints, pt],
+                  };
+                  wireStartRef.current = nextState;
+                  setWireStart(nextState);
+                }
+                return;
+              }
+              if (pinnedNetId) setPinnedNetId(null);
               if (pendingSymbol) {
                 const pt = screenToFlowSnapped(e.clientX, e.clientY, pendingSymbol);
                 if (pt) addComponentFromSymbol(pendingSymbol, pt, pendingRotation);
@@ -908,13 +1175,18 @@ export const SchematicView: React.FC = () => {
             <ViewportPortal>
               <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>
                 {guideLines.xs.map((gx) => (
-                  <line key={`gx-${gx}`} x1={gx} y1={-400} x2={gx} y2={1600} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.7} />
+                  <line key={`gx-${gx}`} x1={gx} y1={-400} x2={gx} y2={1600} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.75} />
                 ))}
                 {guideLines.ys.map((gy) => (
-                  <line key={`gy-${gy}`} x1={-400} y1={gy} x2={2200} y2={gy} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.7} />
+                  <line key={`gy-${gy}`} x1={-400} y1={gy} x2={2200} y2={gy} stroke="#06b6d4" strokeWidth={0.9} strokeDasharray="4 4" strokeOpacity={0.75} />
                 ))}
                 {rubberWirePath && (
-                  <path d={rubberWirePath} fill="none" stroke="#0891b2" strokeWidth={1.6} strokeDasharray="5 3" />
+                  <g>
+                    <path d={rubberWirePath} fill="none" stroke="#0071E3" strokeWidth={1.8} strokeDasharray="5 3" />
+                    {(wireStart?.waypoints || []).map((wp, wi) => (
+                      <circle key={`wp-${wi}`} cx={wp.x} cy={wp.y} r={3.2} fill="#0071E3" stroke="#ffffff" strokeWidth={1.2} />
+                    ))}
+                  </g>
                 )}
               </svg>
 

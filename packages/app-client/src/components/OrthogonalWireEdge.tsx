@@ -6,6 +6,7 @@ import {
   dragPolylineSegment,
   normalizeOrthogonalPolyline,
   pointsToSvgPath,
+  pointsToSvgPathWithCrossings,
   projectPointOntoPolyline,
   type Point,
 } from '../schematic/schematicWireRouter';
@@ -20,11 +21,21 @@ export interface OrthogonalEdgeData extends Record<string, unknown> {
   hasWireStart?: boolean;
   points?: Point[];
   junctionPoints?: Point[];
+  crossingPoints?: Point[];
+  netId?: string;
+  netLabel?: string;
+  labelPoint?: Point;
+  showWireLabels?: boolean;
+  showJumpOvers?: boolean;
+  isHighlightedNet?: boolean;
+  isDimmed?: boolean;
   isManual?: boolean;
   bendX?: number;
   bendY?: number;
   toolMode?: ToolMode;
   simRunning?: boolean;
+  onHoverNet?: (netId: string | null) => void;
+  onSelectNet?: (netId: string | null) => void;
   onUpdateWireBend?: (wireIndex: number, bendX: number, bendY: number) => void;
   onUpdateWireWaypoints?: (wireIndex: number, waypoints: Point[] | undefined, commitHistory?: boolean) => void;
   onShiftBend: (wireIndex: number) => void;
@@ -62,22 +73,36 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
   const stroke = NORMATIVE_COLORS[pot] || defaultColor;
   const junctionDotColor = paperWhite ? '#0f172a' : '#f8fafc';
   const canTapWire = !edgeData.simRunning && (Boolean(edgeData.hasWireStart) || Boolean(edgeData.toolMode?.startsWith('wire_')));
-  const isHot = selected || hoveredSeg !== null || dragPts !== null || tapPreview !== null;
+  const isHighlightedNet = Boolean(edgeData.isHighlightedNet);
+  const isDimmed = Boolean(edgeData.isDimmed) && !isHighlightedNet;
+  const isHot = selected || hoveredSeg !== null || dragPts !== null || tapPreview !== null || isHighlightedNet;
   const strokeWidth =
-    pot === 'SHORT_CIRCUIT' ? 2.6 : isHot ? 2.2 : edgeData.isPowerWire ? 1.45 : 1.15;
+    pot === 'SHORT_CIRCUIT'
+      ? 2.6
+      : isHighlightedNet
+      ? 2.5
+      : isHot
+      ? 2.2
+      : edgeData.isPowerWire
+      ? 1.5
+      : 1.2;
 
   const basePts = useMemo(() => {
     const raw = edgeData.points && edgeData.points.length >= 2
       ? edgeData.points
       : [{ x: sourceX, y: sourceY }, { x: targetX, y: targetY }];
-    // Anclar exactamente a los extremos calculados del router (0px brecha con bornes y empalmes tapPoint exactos)
     const startPt = edgeData.points && edgeData.points.length >= 2 ? edgeData.points[0] : { x: sourceX, y: sourceY };
     const endPt = edgeData.points && edgeData.points.length >= 2 ? edgeData.points[edgeData.points.length - 1] : { x: targetX, y: targetY };
     return normalizeOrthogonalPolyline(raw, startPt, endPt);
   }, [edgeData.points, sourceX, sourceY, targetX, targetY]);
 
   const pts = dragPts || basePts;
-  const edgePath = useMemo(() => pointsToSvgPath(pts), [pts]);
+  const edgePath = useMemo(() => {
+    if (!dragPts && edgeData.showJumpOvers !== false && edgeData.crossingPoints && edgeData.crossingPoints.length > 0) {
+      return pointsToSvgPathWithCrossings(pts, edgeData.crossingPoints, 4.5);
+    }
+    return pointsToSvgPath(pts);
+  }, [pts, dragPts, edgeData.showJumpOvers, edgeData.crossingPoints]);
 
   const midSegIdx = Math.max(0, Math.floor((pts.length - 2) / 2));
   const gripSegA = pts[midSegIdx] || pts[0] || { x: sourceX, y: sourceY };
@@ -98,7 +123,13 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
   };
 
   const startDrag = (e: React.MouseEvent, segIndex: number, forceAxis?: 'xy') => {
-    if (edgeData.simRunning) return;
+    if (edgeData.simRunning) {
+      if (edgeData.netId) {
+        e.stopPropagation();
+        edgeData.onSelectNet?.(edgeData.netId);
+      }
+      return;
+    }
     if (edgeData.toolMode === 'eraser' || e.shiftKey || e.altKey) {
       e.stopPropagation();
       edgeData.onDeleteWire?.(edgeData.wireIndex);
@@ -125,11 +156,15 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
     const a = initPts[segIndex] || initPts[0];
     const b = initPts[segIndex + 1] || initPts[initPts.length - 1];
     const isHoriz = Math.abs(a.y - b.y) <= Math.abs(a.x - b.x);
+    let moved = false;
 
     dragPtsRef.current = initPts;
     setDragPts(initPts);
 
     const onMove = (ev: MouseEvent) => {
+      const rawDx = Math.abs(ev.clientX - startClientX);
+      const rawDy = Math.abs(ev.clientY - startClientY);
+      if (rawDx > 3 || rawDy > 3) moved = true;
       const dx = Math.round(((ev.clientX - startClientX) / activeZoom) / 10) * 10;
       const dy = Math.round(((ev.clientY - startClientY) / activeZoom) / 10) * 10;
       let next = initPts;
@@ -152,6 +187,11 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
       setDragPts(null);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      if (!moved) {
+        // Clic limpio sin arrastrar: fijar / inspeccionar red eléctrica completa (modo Rayos X)
+        if (edgeData.netId) edgeData.onSelectNet?.(edgeData.netId);
+        return;
+      }
       if (finalPts && finalPts.length >= 2) {
         edgeData.onUpdateWireWaypoints?.(edgeData.wireIndex, finalPts, true);
       }
@@ -167,16 +207,40 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
     edgeData.onUpdateWireWaypoints?.(edgeData.wireIndex, undefined, true);
   };
 
+  const showLabel = Boolean((edgeData.showWireLabels || isHighlightedNet) && edgeData.netLabel && edgeData.labelPoint && !dragPts);
+  const labelText = edgeData.netLabel || '';
+  const labelW = Math.max(15, labelText.length * 5.8 + 7);
+  const highlightHaloColor = pot === 'FLOATING' ? (paperWhite ? '#0071E3' : '#0A84FF') : stroke;
+
   return (
     <g
       className="nopan"
-      onMouseLeave={() => { setHoveredSeg(null); setTapPreview(null); }}
+      style={{ opacity: isDimmed ? 0.2 : 1, transition: 'opacity 140ms ease' }}
+      onMouseLeave={() => {
+        setHoveredSeg(null);
+        setTapPreview(null);
+        if (edgeData.netId) edgeData.onHoverNet?.(null);
+      }}
     >
+      {/* Halo de resaltado de red completa (modo Rayos X / trazabilidad) */}
+      {isHighlightedNet && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke={highlightHaloColor}
+          strokeWidth={6.5}
+          strokeOpacity={paperWhite ? 0.22 : 0.34}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="pointer-events-none"
+        />
+      )}
+
       <BaseEdge
         id={id}
         path={edgePath}
         style={{
-          stroke,
+          stroke: isHighlightedNet && pot === 'FLOATING' ? (paperWhite ? '#0071E3' : '#38bdf8') : stroke,
           strokeWidth,
           strokeDasharray: pot === 'PE' ? '5 3' : undefined,
         }}
@@ -197,36 +261,72 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
         />
       )}
 
-      {/* Tramos interactivos para modificar Horizontal/Vertical o empalmar conductor-a-conductor */}
-      {!edgeData.simRunning &&
-        pts.slice(0, -1).map((a, segIdx) => {
-          const b = pts[segIdx + 1];
-          const isHoriz = Math.abs(a.y - b.y) <= Math.abs(a.x - b.x);
-          return (
-            <line
-              key={`seg-${segIdx}`}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              stroke="transparent"
-              strokeWidth={16}
-              className={`nopan nodrag ${
-                canTapWire ? 'cursor-crosshair' : isHoriz ? 'cursor-ns-resize' : 'cursor-ew-resize'
-              }`}
-              onMouseEnter={() => setHoveredSeg(segIdx)}
-              onMouseMove={handleSegmentMouseMove}
-              onMouseDown={(e) => startDrag(e, segIdx)}
-              onDoubleClick={resetAutoRoute}
-            />
-          );
-        })}
+      {/* Tramos interactivos para inspeccionar red, modificar H/V o empalmar conductor-a-conductor */}
+      {pts.slice(0, -1).map((a, segIdx) => {
+        const b = pts[segIdx + 1];
+        const isHoriz = Math.abs(a.y - b.y) <= Math.abs(a.x - b.x);
+        return (
+          <line
+            key={`seg-${segIdx}`}
+            x1={a.x}
+            y1={a.y}
+            x2={b.x}
+            y2={b.y}
+            stroke="transparent"
+            strokeWidth={16}
+            className={`nopan nodrag ${
+              edgeData.simRunning
+                ? 'cursor-pointer'
+                : canTapWire
+                ? 'cursor-crosshair'
+                : isHoriz
+                ? 'cursor-ns-resize'
+                : 'cursor-ew-resize'
+            }`}
+            onMouseEnter={() => {
+              setHoveredSeg(segIdx);
+              if (edgeData.netId) edgeData.onHoverNet?.(edgeData.netId);
+            }}
+            onMouseMove={handleSegmentMouseMove}
+            onMouseDown={(e) => startDrag(e, segIdx)}
+            onDoubleClick={resetAutoRoute}
+          />
+        );
+      })}
 
       {/* Vista previa de punto negro de empalme al pasar sobre otro conductor */}
       {tapPreview && canTapWire && (
         <g className="pointer-events-none">
           <circle cx={tapPreview.x} cy={tapPreview.y} r={6} fill="none" stroke="#06b6d4" strokeWidth={1.6} />
           <circle cx={tapPreview.x} cy={tapPreview.y} r={3.4} fill={junctionDotColor} />
+        </g>
+      )}
+
+      {/* Etiqueta equipotencial normativa IEC del conductor (L1, N, 1, 2, 3...) */}
+      {showLabel && edgeData.labelPoint && (
+        <g className="pointer-events-none">
+          <rect
+            x={edgeData.labelPoint.x - labelW / 2}
+            y={edgeData.labelPoint.y - 6.5}
+            width={labelW}
+            height={13}
+            rx={3.5}
+            fill={isHighlightedNet ? (paperWhite ? '#0071E3' : '#0A84FF') : paperWhite ? '#ffffff' : '#141418'}
+            stroke={isHighlightedNet ? 'transparent' : stroke}
+            strokeOpacity={isHighlightedNet ? 1 : 0.45}
+            strokeWidth={0.85}
+          />
+          <text
+            x={edgeData.labelPoint.x}
+            y={edgeData.labelPoint.y + 3}
+            textAnchor="middle"
+            fontSize={8}
+            fontWeight={700}
+            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fill={isHighlightedNet ? '#ffffff' : stroke}
+          >
+            {labelText}
+          </text>
         </g>
       )}
 
@@ -259,13 +359,32 @@ export const OrthogonalWireEdge: React.FC<EdgeProps> = ({
 
       {/* Nodos de empalme sólidos (Punto Negro normativo IEC en derivaciones T y barras compartidas) */}
       {(edgeData.junctionPoints || []).map((jp, ji) => (
-        <circle key={`jp-${ji}`} cx={jp.x} cy={jp.y} r={3.2} fill={junctionDotColor} className="pointer-events-none" />
+        <circle
+          key={`jp-${ji}`}
+          cx={jp.x}
+          cy={jp.y}
+          r={isHighlightedNet ? 3.8 : 3.2}
+          fill={isHighlightedNet ? highlightHaloColor : junctionDotColor}
+          className="pointer-events-none"
+        />
       ))}
       {edgeData.hasSourceJunction && pts[0] && (
-        <circle cx={pts[0].x} cy={pts[0].y} r={3.2} fill={junctionDotColor} className="pointer-events-none" />
+        <circle
+          cx={pts[0].x}
+          cy={pts[0].y}
+          r={isHighlightedNet ? 3.8 : 3.2}
+          fill={isHighlightedNet ? highlightHaloColor : junctionDotColor}
+          className="pointer-events-none"
+        />
       )}
       {edgeData.hasTargetJunction && pts[pts.length - 1] && (
-        <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={3.2} fill={junctionDotColor} className="pointer-events-none" />
+        <circle
+          cx={pts[pts.length - 1].x}
+          cy={pts[pts.length - 1].y}
+          r={isHighlightedNet ? 3.8 : 3.2}
+          fill={isHighlightedNet ? highlightHaloColor : junctionDotColor}
+          className="pointer-events-none"
+        />
       )}
     </g>
   );

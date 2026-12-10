@@ -17,6 +17,9 @@ export interface ElectricalNodeData extends Record<string, unknown> {
   crossRefCols: string[];
   motorStatus?: MotorStatus;
   activePinStart?: { nodeId: string; pinId: string } | null;
+  connectedPins?: string[];
+  highlightedPins?: string[];
+  isDimmedByNet?: boolean;
   onDirectToggle: (id: string) => void;
   onMomentaryPress?: (id: string, pressed: boolean) => void;
   onPinClick?: (nodeId: string, pinId: string) => void;
@@ -32,7 +35,9 @@ const POWER_CATEGORIES = new Set([
 export const ElectricalSymbolNode: React.FC<NodeProps> = ({ data }) => {
   const {
     comp, isSelected, isActive, isShorted, simRunning = false, isGhost = false,
-    paperWhite = true, crossRefCols, motorStatus, activePinStart, onDirectToggle, onMomentaryPress, onPinClick,
+    paperWhite = true, crossRefCols, motorStatus, activePinStart,
+    connectedPins, highlightedPins, isDimmedByNet = false,
+    onDirectToggle, onMomentaryPress, onPinClick,
   } = data as unknown as ElectricalNodeData;
 
   const updateNodeInternals = useUpdateNodeInternals();
@@ -113,7 +118,13 @@ export const ElectricalSymbolNode: React.FC<NodeProps> = ({ data }) => {
         );
         if (isThermal || isSimSwitch) { e.stopPropagation(); onDirectToggle(comp.id); }
       }}
-      style={{ width: `${widthPx}px`, height: `${heightPx}px`, transform: comp.rotation ? `rotate(${comp.rotation}deg)` : undefined }}
+      style={{
+        width: `${widthPx}px`,
+        height: `${heightPx}px`,
+        transform: comp.rotation ? `rotate(${comp.rotation}deg)` : undefined,
+        opacity: isDimmedByNet ? 0.36 : undefined,
+        transition: 'opacity 140ms ease',
+      }}
       className={`relative select-none group ${simRunning ? 'nodrag' : ''} ${
         isGhost
           ? 'pointer-events-none text-cyan-600 opacity-85 ring-1 ring-dashed ring-cyan-500 bg-cyan-400/10 rounded-sm'
@@ -180,17 +191,29 @@ export const ElectricalSymbolNode: React.FC<NodeProps> = ({ data }) => {
         </div>
       )}
 
-      {/* Bornes Magnéticos: punto negro normativo en cada borne (brecha 0px) + <Handle /> 1×1px con área táctil ampliada por ::after */}
+      {/* Bornes Magnéticos: conectado (punto sólido), libre (anillo hueco) y resaltado de red activa */}
       {pins.map((pin) => {
         const isTop = pin.y <= 10, isBottom = pin.y >= heightPx - 10;
         const pos = isTop ? Position.Top : isBottom ? Position.Bottom : Position.Right;
         const isPinStart = !simRunning && activePinStart?.nodeId === comp.id && activePinStart?.pinId === pin.id;
+        const isPinConnected = connectedPins ? connectedPins.includes(pin.id) : true;
+        const isPinHighlighted = Boolean(highlightedPins?.includes(pin.id));
         return (
           <React.Fragment key={pin.id}>
             {!isSupplyBar && (
               <span
                 style={{ left: `${pin.x + 4}px`, top: `${isTop ? pin.y + 1 : isBottom ? pin.y - 9 : pin.y - 6}px` }}
-                className={`absolute font-mono text-[8px] pointer-events-none leading-none ${isGhost ? 'text-cyan-700 font-bold' : paperWhite ? 'text-slate-700' : 'text-slate-400'}`}
+                className={`absolute font-mono text-[8px] pointer-events-none leading-none transition-colors ${
+                  isPinHighlighted
+                    ? paperWhite
+                      ? 'text-[#0071E3] font-extrabold scale-110'
+                      : 'text-[#38bdf8] font-extrabold scale-110'
+                    : isGhost
+                    ? 'text-cyan-700 font-bold'
+                    : paperWhite
+                    ? 'text-slate-700'
+                    : 'text-slate-400'
+                }`}
               >
                 {pin.id}
               </span>
@@ -199,18 +222,32 @@ export const ElectricalSymbolNode: React.FC<NodeProps> = ({ data }) => {
               <span style={{ left: `${pin.x}px`, top: `${pin.y}px` }} className="absolute -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-cyan-500 border border-white shadow pointer-events-none" />
             ) : (
               <>
-                {/* Punto negro sólido en el extremo de conexión del aparato */}
+                {/* Indicador de borne: sólido si está cableado, anillo hueco sutil si está libre, halo azul si pertenece a la red resaltada */}
                 {!isSupplyBar && (
                   <span
                     style={{
                       left: `${pin.x}px`,
                       top: `${pin.y}px`,
-                      width: isPinStart ? '8px' : '5px',
-                      height: isPinStart ? '8px' : '5px',
-                      backgroundColor: isPinStart ? '#06b6d4' : paperWhite ? '#0f172a' : '#e2e8f0',
-                      boxShadow: isPinStart ? '0 0 0 2px #0e7490' : undefined,
+                      width: isPinStart || isPinHighlighted ? '8px' : isPinConnected ? '5.5px' : '5px',
+                      height: isPinStart || isPinHighlighted ? '8px' : isPinConnected ? '5.5px' : '5px',
+                      backgroundColor: isPinStart
+                        ? '#06b6d4'
+                        : isPinHighlighted
+                        ? paperWhite ? '#0071E3' : '#0A84FF'
+                        : isPinConnected
+                        ? paperWhite ? '#0f172a' : '#e2e8f0'
+                        : paperWhite ? '#ffffff' : '#09090b',
+                      border: !isPinConnected && !isPinStart && !isPinHighlighted
+                        ? `1.2px solid ${paperWhite ? '#64748b' : '#64748b'}`
+                        : undefined,
+                      boxShadow: isPinStart
+                        ? '0 0 0 2px #0e7490'
+                        : isPinHighlighted
+                        ? `0 0 0 3px ${paperWhite ? 'rgba(0,113,227,0.32)' : 'rgba(10,132,255,0.42)'}`
+                        : undefined,
+                      opacity: !isPinConnected && simRunning && !isPinHighlighted ? 0 : 1,
                     }}
-                    className={`cad-terminal-dot absolute -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none z-10 transition-transform ${
+                    className={`cad-terminal-dot absolute -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none z-10 transition-all ${
                       simRunning ? '' : 'group-hover:scale-125 group-hover:ring-2 group-hover:ring-emerald-500/70'
                     }`}
                   />

@@ -11,7 +11,25 @@ export interface RoutedSchematicWire {
   points: Point[];
   isManual: boolean;
   netId: string;
+  netLabel: string;
+  labelPoint: Point;
   junctionPoints: Point[];
+  crossingPoints: Point[];
+}
+
+export interface NetEndpointInfo {
+  nodeId: string;
+  nodeTag: string;
+  pinId: string;
+}
+
+export interface NetSummary {
+  netId: string;
+  label: string;
+  potential: ElectricalPotential;
+  wireIndices: number[];
+  endpoints: NetEndpointInfo[];
+  summaryText: string;
 }
 
 interface ObstacleBox {
@@ -20,6 +38,14 @@ interface ObstacleBox {
   right: number;
   top: number;
   bottom: number;
+}
+
+interface PinKeepout {
+  nodeId: string;
+  pinId: string;
+  netId?: string;
+  x: number;
+  y: number;
 }
 
 interface PlacedSeg {
@@ -273,6 +299,86 @@ export function pointsToSvgPath(points: Point[]): string {
   return points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
 }
 
+/**
+ * Genera el path SVG ortogonal insertando arcos semicirculares de salto ("puentes / jump-overs")
+ * en los cruces horizontales sobre conductores verticales de distinta red eléctrica.
+ */
+export function pointsToSvgPathWithCrossings(
+  points: Point[],
+  crossings?: Point[],
+  radius = 4.5
+): string {
+  if (points.length === 0) return '';
+  if (!crossings || crossings.length === 0) return pointsToSvgPath(points);
+
+  const cmds: string[] = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const isH = Math.abs(a.y - b.y) < 1 && Math.abs(a.x - b.x) > radius * 3;
+    if (!isH) {
+      cmds.push(`L ${b.x} ${b.y}`);
+      continue;
+    }
+
+    const dir = b.x > a.x ? 1 : -1;
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const segCrossings = crossings
+      .filter((c) => Math.abs(c.y - a.y) < 1.5 && c.x > minX + radius + 2 && c.x < maxX - radius - 2)
+      .sort((p, q) => (dir > 0 ? p.x - q.x : q.x - p.x));
+
+    if (segCrossings.length === 0) {
+      cmds.push(`L ${b.x} ${b.y}`);
+      continue;
+    }
+
+    let cursorX = a.x;
+    for (const c of segCrossings) {
+      const startArcX = c.x - dir * radius;
+      const endArcX = c.x + dir * radius;
+      // Evitar solapamiento si dos cruces están muy próximos
+      if (dir > 0 ? startArcX < cursorX + 1 : startArcX > cursorX - 1) continue;
+      if (dir > 0 ? endArcX > b.x - 1 : endArcX < b.x + 1) continue;
+      // Arco siempre hacia arriba (sweep = 1 en izq→der, sweep = 0 en der→izq)
+      const sweep = dir > 0 ? 1 : 0;
+      cmds.push(`L ${startArcX.toFixed(1)} ${a.y.toFixed(1)}`);
+      cmds.push(`A ${radius} ${radius} 0 0 ${sweep} ${endArcX.toFixed(1)} ${a.y.toFixed(1)}`);
+      cursorX = endArcX;
+    }
+    cmds.push(`L ${b.x} ${b.y}`);
+  }
+  return cmds.join(' ');
+}
+
+/** Construye una polilínea ortogonal paso a paso para dibujo manual estilo CADe_SIMU (90° estrictos). */
+export function buildInteractiveOrthoPreview(
+  start: Point,
+  waypoints: Point[],
+  cursor: Point | null
+): Point[] {
+  const pts: Point[] = [start];
+  const pushOrtho = (target: Point) => {
+    const prev = pts[pts.length - 1];
+    if (Math.abs(target.x - prev.x) < 1 && Math.abs(target.y - prev.y) < 1) return;
+    if (Math.abs(target.x - prev.x) >= 1 && Math.abs(target.y - prev.y) >= 1) {
+      // Elegir esquina en L siguiendo la dirección predominante del trazo
+      const dx = Math.abs(target.x - prev.x);
+      const dy = Math.abs(target.y - prev.y);
+      if (dy >= dx) {
+        pts.push({ x: prev.x, y: target.y });
+      } else {
+        pts.push({ x: target.x, y: prev.y });
+      }
+    }
+    pts.push(target);
+  };
+
+  for (const wp of waypoints) pushOrtho(wp);
+  if (cursor) pushOrtho(cursor);
+  return cleanupOrthogonalPolyline(pts);
+}
+
 /** Proyecta un punto del cursor sobre el tramo ortogonal más cercano de una polilínea (grilla 10px). */
 export function projectPointOntoPolyline(
   points: Point[],
@@ -339,6 +445,37 @@ function buildObstacleBoxes(nodes: Component[], dragPositions?: Record<string, P
   return map;
 }
 
+function buildPinKeepouts(
+  nodes: Component[],
+  wires: Wire[],
+  netIds: string[],
+  dragPositions?: Record<string, Point>
+): PinKeepout[] {
+  const pinToNet = new Map<string, string>();
+  wires.forEach((w, idx) => {
+    pinToNet.set(`${w.fromNode}:${w.fromPin}`, netIds[idx]);
+    pinToNet.set(`${w.toNode}:${w.toPin}`, netIds[idx]);
+  });
+
+  const keepouts: PinKeepout[] = [];
+  for (const n of nodes) {
+    if (n.category === 'power_source_ac') continue;
+    const sym = (n.symbolId ? getSymbolById(n.symbolId) : undefined) || getDefaultSymbolForCategory(n.category);
+    const pins = sym?.pins?.length ? sym.pins : n.pins || [];
+    for (const p of pins) {
+      const world = getNodePinWorldPos(n, p.id, dragPositions).pos;
+      keepouts.push({
+        nodeId: n.id,
+        pinId: p.id,
+        netId: pinToNet.get(`${n.id}:${p.id}`),
+        x: world.x,
+        y: world.y,
+      });
+    }
+  }
+  return keepouts;
+}
+
 function horizHitsBox(y: number, x1: number, x2: number, box: ObstacleBox): boolean {
   const minX = Math.min(x1, x2);
   const maxX = Math.max(x1, x2);
@@ -351,20 +488,71 @@ function vertHitsBox(x: number, y1: number, y2: number, box: ObstacleBox): boole
   return x > box.left && x < box.right && maxY > box.top && minY < box.bottom;
 }
 
+function segmentNearPoint(a: Point, b: Point, px: number, py: number, clearance: number): boolean {
+  const isH = Math.abs(a.y - b.y) < 1;
+  if (isH) {
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    return Math.abs(a.y - py) < clearance && px >= minX - clearance * 0.6 && px <= maxX + clearance * 0.6;
+  }
+  const minY = Math.min(a.y, b.y);
+  const maxY = Math.max(a.y, b.y);
+  return Math.abs(a.x - px) < clearance && py >= minY - clearance * 0.6 && py <= maxY + clearance * 0.6;
+}
+
 function scorePolyline(
   pts: Point[],
   netId: string,
   fromNode: string,
+  fromPin: string,
   toNode: string,
+  toPin: string,
+  srcNormal: Point,
+  tgtNormal: Point,
   boxes: Map<string, ObstacleBox>,
+  pinKeepouts: PinKeepout[],
   placed: PlacedSeg[],
   preferredBusY?: number,
-  prevHubY?: number
+  prevHubY?: number,
+  preferredTrackY?: number
 ): number {
   let score = 0;
   let totalLen = 0;
   let hitsPreferredBus = false;
   let hitsPrevHub = false;
+  let hitsPreferredTrack = false;
+
+  // Penalizar si el primer o último tramo sale en contra de la normal del borne o dobla sin cuello recto (pin stub)
+  if (pts.length >= 3) {
+    const p0 = pts[0];
+    const p1 = pts[1];
+    const dx0 = p1.x - p0.x;
+    const dy0 = p1.y - p0.y;
+    const len0 = Math.abs(dx0) + Math.abs(dy0);
+    if (srcNormal.y !== 0) {
+      // Borne superior/inferior: preferir salida vertical siguiendo normal de al menos 10px
+      if (Math.abs(dy0) < 1) score += 160;
+      else if (Math.sign(dy0) !== Math.sign(srcNormal.y)) score += 260;
+      else if (len0 < 9) score += 65;
+    } else if (srcNormal.x !== 0) {
+      if (Math.abs(dx0) < 1) score += 120;
+      else if (Math.sign(dx0) !== Math.sign(srcNormal.x)) score += 220;
+    }
+
+    const q1 = pts[pts.length - 2];
+    const q0 = pts[pts.length - 1];
+    const dxEnd = q1.x - q0.x;
+    const dyEnd = q1.y - q0.y;
+    const lenEnd = Math.abs(dxEnd) + Math.abs(dyEnd);
+    if (tgtNormal.y !== 0) {
+      if (Math.abs(dyEnd) < 1) score += 160;
+      else if (Math.sign(dyEnd) !== Math.sign(tgtNormal.y)) score += 260;
+      else if (lenEnd < 9) score += 65;
+    } else if (tgtNormal.x !== 0) {
+      if (Math.abs(dxEnd) < 1) score += 120;
+      else if (Math.sign(dxEnd) !== Math.sign(tgtNormal.x)) score += 220;
+    }
+  }
 
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
@@ -377,37 +565,56 @@ function scorePolyline(
     if (isH && max - min > 1) {
       if (preferredBusY !== undefined && Math.abs(a.y - preferredBusY) < 1) hitsPreferredBus = true;
       if (prevHubY !== undefined && Math.abs(a.y - prevHubY) < 1) hitsPrevHub = true;
+      if (preferredTrackY !== undefined && Math.abs(a.y - preferredTrackY) < 1) hitsPreferredTrack = true;
     }
 
     for (const [id, box] of boxes.entries()) {
       const skipEndpoint = id === fromNode || id === toNode;
       if (isH) {
-        if (!skipEndpoint && horizHitsBox(a.y, a.x, b.x, box)) score += 1200;
+        if (!skipEndpoint && horizHitsBox(a.y, a.x, b.x, box)) score += 1300;
       } else {
         if (vertHitsBox(a.x, a.y, b.y, box)) {
-          score += skipEndpoint ? 320 : 1200;
+          score += skipEndpoint ? 320 : 1300;
         }
+      }
+    }
+
+    // Zona de exclusión de bornes ajenos: un cable nunca debe rozar un borne al que no está conectado
+    for (const pk of pinKeepouts) {
+      if (pk.netId === netId) continue;
+      if ((pk.nodeId === fromNode && pk.pinId === fromPin) || (pk.nodeId === toNode && pk.pinId === toPin)) continue;
+      if (segmentNearPoint(a, b, pk.x, pk.y, 8.5)) {
+        score += 460;
       }
     }
 
     for (const seg of placed) {
       if (seg.netId === netId) continue;
-      if (isH && seg.axis === 'h' && Math.abs(seg.coord - a.y) < 4) {
-        if (Math.max(min, seg.min) <= Math.min(max, seg.max)) score += 900;
-      } else if (!isH && seg.axis === 'v' && Math.abs(seg.coord - a.x) < 4) {
-        if (Math.max(min, seg.min) <= Math.min(max, seg.max)) score += 900;
+      if (isH && seg.axis === 'h') {
+        const dy = Math.abs(seg.coord - a.y);
+        if (Math.max(min, seg.min) <= Math.min(max, seg.max)) {
+          if (dy < 4) score += 1200; // Superposición prohibida
+          else if (dy < 10) score += 240; // Carriles demasiado pegados (< 10px)
+        }
+      } else if (!isH && seg.axis === 'v') {
+        const dx = Math.abs(seg.coord - a.x);
+        if (Math.max(min, seg.min) <= Math.min(max, seg.max)) {
+          if (dx < 4) score += 1200;
+          else if (dx < 10) score += 240;
+        }
       } else if (isH && seg.axis === 'v') {
-        if (seg.coord > min && seg.coord < max && a.y > seg.min && a.y < seg.max) score += 18;
+        if (seg.coord > min && seg.coord < max && a.y > seg.min && a.y < seg.max) score += 22;
       } else if (!isH && seg.axis === 'h') {
-        if (a.x > seg.min && a.x < seg.max && seg.coord > min && seg.coord < max) score += 18;
+        if (a.x > seg.min && a.x < seg.max && seg.coord > min && seg.coord < max) score += 22;
       }
     }
   }
 
   score += Math.round(totalLen) * 0.01;
   score += Math.max(0, pts.length - 4) * 8;
-  if (hitsPreferredBus) score -= 25;
-  if (hitsPrevHub) score -= 10;
+  if (hitsPreferredBus) score -= 45;
+  if (hitsPrevHub) score -= 12;
+  if (hitsPreferredTrack) score -= 55;
   return score;
 }
 
@@ -423,6 +630,97 @@ function recordSegments(wireIndex: number, netId: string, pts: Point[], placed: 
   }
 }
 
+/** Calcula la etiqueta equipotencial normativa IEC para cada red (L1/L2/L3/N/PE/+24V/0V o 1, 2, 3...). */
+function assignNetLabels(
+  wires: Wire[],
+  netIds: string[],
+  routes: RoutedSchematicWire[],
+  wirePotentials?: Record<number, ElectricalPotential>
+): Map<string, string> {
+  const byNet = new Map<string, number[]>();
+  netIds.forEach((nid, idx) => {
+    if (!byNet.has(nid)) byNet.set(nid, []);
+    byNet.get(nid)!.push(idx);
+  });
+
+  const labels = new Map<string, string>();
+  const unnamed: { netId: string; minY: number; minX: number }[] = [];
+
+  for (const [netId, indices] of byNet.entries()) {
+    let supplyLabel: string | null = null;
+    for (const idx of indices) {
+      const w = wires[idx];
+      const pot = wirePotentials?.[idx];
+      if (w.fromPin === 'PE' || w.toPin === 'PE' || pot === 'PE') { supplyLabel = 'PE'; break; }
+      if (w.fromPin === 'N' || w.toPin === 'N' || pot === 'N') { supplyLabel = 'N'; break; }
+      if (w.fromPin === 'DC_NEG' || w.toPin === 'DC_NEG' || pot === 'DC_NEG') { supplyLabel = '0V'; break; }
+      if (w.fromPin === 'DC_POS' || w.toPin === 'DC_POS' || pot === 'DC_POS') { supplyLabel = '+24V'; break; }
+      if (w.fromPin === 'L1' || w.toPin === 'L1') { supplyLabel = 'L1'; break; }
+      if (w.fromPin === 'L2' || w.toPin === 'L2') { supplyLabel = 'L2'; break; }
+      if (w.fromPin === 'L3' || w.toPin === 'L3') { supplyLabel = 'L3'; break; }
+    }
+    if (supplyLabel) {
+      labels.set(netId, supplyLabel);
+    } else {
+      let minY = Infinity;
+      let minX = Infinity;
+      for (const idx of indices) {
+        for (const pt of routes[idx]?.points || []) {
+          if (pt.y < minY || (Math.abs(pt.y - minY) < 4 && pt.x < minX)) {
+            minY = pt.y;
+            minX = pt.x;
+          }
+        }
+      }
+      unnamed.push({ netId, minY: Number.isFinite(minY) ? minY : 0, minX: Number.isFinite(minX) ? minX : 0 });
+    }
+  }
+
+  unnamed.sort((a, b) => (Math.abs(a.minY - b.minY) > 15 ? a.minY - b.minY : a.minX - b.minX));
+  unnamed.forEach((item, i) => {
+    labels.set(item.netId, String(i + 1));
+  });
+
+  return labels;
+}
+
+/** Selecciona el punto más despejado sobre el tramo recto más largo para ubicar la etiqueta de cable. */
+function pickWireLabelPoint(points: Point[], junctions: Point[], crossings: Point[]): Point {
+  if (points.length < 2) return points[0] || { x: 0, y: 0 };
+  let bestPt: Point = {
+    x: Math.round((points[0].x + points[1].x) / 2),
+    y: Math.round((points[0].y + points[1].y) / 2),
+  };
+  let bestScore = -Infinity;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 16) continue;
+    const isH = Math.abs(a.y - b.y) < 1;
+    // Evaluar 3 posiciones candidatas a lo largo del tramo (50%, 35%, 65%)
+    for (const frac of [0.5, 0.35, 0.65]) {
+      const cand: Point = {
+        x: Math.round(a.x + (b.x - a.x) * frac),
+        y: Math.round(a.y + (b.y - a.y) * frac),
+      };
+      let score = len + (isH ? 18 : 0) - Math.abs(frac - 0.5) * 14;
+      for (const jp of junctions) {
+        if (Math.hypot(cand.x - jp.x, cand.y - jp.y) < 16) score -= 80;
+      }
+      for (const cp of crossings) {
+        if (Math.hypot(cand.x - cp.x, cand.y - cp.y) < 16) score -= 70;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestPt = cand;
+      }
+    }
+  }
+  return bestPt;
+}
+
 export function computeSchematicWireRoutes(
   nodes: Component[],
   wires: Wire[],
@@ -432,6 +730,7 @@ export function computeSchematicWireRoutes(
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const netIds = computeNetIds(wires);
   const boxes = buildObstacleBoxes(nodes, dragPositions);
+  const pinKeepouts = buildPinKeepouts(nodes, wires, netIds, dragPositions);
   const endpoints = wires.map((w) => {
     const fn = nodeMap.get(w.fromNode);
     const tn = nodeMap.get(w.toNode);
@@ -440,7 +739,39 @@ export function computeSchematicWireRoutes(
     return { s, t, fn, tn };
   });
 
-  // Agrupar retornos comunes (Neutro N, Tierra PE, 0V DC_NEG) para optimizar espacio compartiendo barra común
+  // 1. Detectar haces trifásicos paralelos entre el mismo par de aparatos (ej. Q1->KM1, QM1->KM3)
+  //    para asignarles carriles horizontales paralelos escalonados (estilo CADe_SIMU sin cruces)
+  const bundlePreferredTrackY = new Map<number, number>();
+  const pairGroups = new Map<string, number[]>();
+  wires.forEach((w, idx) => {
+    if (w.waypoints?.length || w.bendX || w.bendY || w.tapPoint || w.fromTapPoint) return;
+    const { s, t } = endpoints[idx];
+    // Solo agrupar cuando hay desplazamiento horizontal (si ya son verticales rectos, van directo)
+    if (Math.abs(s.pos.x - t.pos.x) < 10) return;
+    const key = `${w.fromNode}=>${w.toNode}`;
+    if (!pairGroups.has(key)) pairGroups.set(key, []);
+    pairGroups.get(key)!.push(idx);
+  });
+
+  for (const [, indices] of pairGroups.entries()) {
+    if (indices.length < 2 || indices.length > 4) continue;
+    // Ordenar de izquierda a derecha según borne de salida para mantener paralelismo sin entrelazar
+    const sorted = [...indices].sort((a, b) => endpoints[a].s.pos.x - endpoints[b].s.pos.x);
+    const first = endpoints[sorted[0]];
+    const goingRight = first.t.pos.x > first.s.pos.x;
+    const avgMidY = round10(
+      sorted.reduce((acc, i) => acc + (endpoints[i].s.pos.y + endpoints[i].t.pos.y) / 2, 0) / sorted.length
+    );
+    const count = sorted.length;
+    sorted.forEach((wireIdx, rank) => {
+      // Si el haz gira hacia la derecha, el cable de más a la izquierda sube/baja al carril exterior para 0 cruces
+      const orderedRank = goingRight ? count - 1 - rank : rank;
+      const offset = (orderedRank - Math.floor((count - 1) / 2)) * 10;
+      bundlePreferredTrackY.set(wireIdx, round10(avgMidY + offset));
+    });
+  }
+
+  // 2. Agrupar retornos comunes (Neutro N, Tierra PE, 0V DC_NEG) en barra horizontal inferior ordenada
   const sharedBusY = new Map<string, number>();
   const busMembers = new Map<string, number[]>();
   wires.forEach((w, idx) => {
@@ -506,6 +837,62 @@ export function computeSchematicWireRoutes(
     sharedBusY.set(key, picked);
   }
 
+  // 3. Agrupar bajadas superiores de mando desde una barra de fase L1 / +24V en riel horizontal limpio
+  const topBusMembers = new Map<string, number[]>();
+  wires.forEach((w, idx) => {
+    if (w.waypoints?.length || w.bendX || w.bendY || w.tapPoint || w.fromTapPoint) return;
+    if (sharedBusY.has(`bus:${netIds[idx]}`)) return;
+    const { fn, tn } = endpoints[idx];
+    const fromTopBar = fn?.symbolId === 'power-line-l' || fn?.symbolId === 'power-source-dc';
+    const toTopBar = tn?.symbolId === 'power-line-l' || tn?.symbolId === 'power-source-dc';
+    if (!fromTopBar && !toTopBar) return;
+    const key = `bus:${netIds[idx]}`;
+    if (!topBusMembers.has(key)) topBusMembers.set(key, []);
+    topBusMembers.get(key)!.push(idx);
+  });
+
+  for (const [key, indices] of topBusMembers.entries()) {
+    if (indices.length < 2) continue;
+    let minBusX = Infinity;
+    let maxBusX = -Infinity;
+    let supplyY = Infinity;
+    let minLoadY = Infinity;
+    for (const idx of indices) {
+      const { s, t, fn, tn } = endpoints[idx];
+      minBusX = Math.min(minBusX, s.pos.x, t.pos.x);
+      maxBusX = Math.max(maxBusX, s.pos.x, t.pos.x);
+      const isFromSup = fn?.symbolId === 'power-line-l' || fn?.symbolId === 'power-source-dc';
+      const isToSup = tn?.symbolId === 'power-line-l' || tn?.symbolId === 'power-source-dc';
+      if (isFromSup) {
+        supplyY = Math.min(supplyY, s.pos.y);
+        minLoadY = Math.min(minLoadY, t.pos.y);
+      } else if (isToSup) {
+        supplyY = Math.min(supplyY, t.pos.y);
+        minLoadY = Math.min(minLoadY, s.pos.y);
+      }
+    }
+    if (!Number.isFinite(supplyY) || !Number.isFinite(minLoadY) || minLoadY <= supplyY + 15) continue;
+    const candidates = [
+      round10(supplyY + 10),
+      round10(supplyY + 20),
+      round10((supplyY + minLoadY) / 2),
+    ];
+    for (const cy of candidates) {
+      if (cy >= minLoadY - 8) continue;
+      let hits = false;
+      for (const box of boxes.values()) {
+        if (horizHitsBox(cy, minBusX, maxBusX, box)) {
+          hits = true;
+          break;
+        }
+      }
+      if (!hits) {
+        sharedBusY.set(key, cy);
+        break;
+      }
+    }
+  }
+
   const placed: PlacedSeg[] = [];
   const results: RoutedSchematicWire[] = new Array(wires.length);
 
@@ -519,19 +906,37 @@ export function computeSchematicWireRoutes(
       const jps: Point[] = [];
       if (w.fromTapPoint) jps.push(mSrc);
       if (w.tapPoint) jps.push(mTgt);
-      results[idx] = { wireIndex: idx, points: pts, isManual: true, netId: netIds[idx], junctionPoints: jps };
+      results[idx] = {
+        wireIndex: idx,
+        points: pts,
+        isManual: true,
+        netId: netIds[idx],
+        netLabel: '',
+        labelPoint: pts[0],
+        junctionPoints: jps,
+        crossingPoints: [],
+      };
       recordSegments(idx, netIds[idx], pts, placed);
     } else if (w.bendX || w.bendY) {
       const pts = legacyBendToPolyline(mSrc, mTgt, w.bendX || 0, w.bendY || 0);
       const jps: Point[] = [];
       if (w.fromTapPoint) jps.push(mSrc);
       if (w.tapPoint) jps.push(mTgt);
-      results[idx] = { wireIndex: idx, points: pts, isManual: true, netId: netIds[idx], junctionPoints: jps };
+      results[idx] = {
+        wireIndex: idx,
+        points: pts,
+        isManual: true,
+        netId: netIds[idx],
+        netLabel: '',
+        labelPoint: pts[0],
+        junctionPoints: jps,
+        crossingPoints: [],
+      };
       recordSegments(idx, netIds[idx], pts, placed);
     }
   });
 
-  // Ordenar cables automáticos: primero cables anfitriones sin tap (barras compartidas -> cortos -> largos), luego derivaciones tapPoint
+  // Ordenar cables automáticos: anfitriones (barras compartidas -> haces 3F -> cortos -> largos), luego derivaciones tapPoint
   const autoIndices = wires
     .map((_, i) => i)
     .filter((i) => !results[i])
@@ -539,10 +944,13 @@ export function computeSchematicWireRoutes(
       const aTap = wires[ia].tapPoint || wires[ia].fromTapPoint ? 1 : 0;
       const bTap = wires[ib].tapPoint || wires[ib].fromTapPoint ? 1 : 0;
       if (aTap !== bTap) return aTap - bTap;
-      const aBus = busMembers.get(`bus:${netIds[ia]}`)?.length || 0;
-      const bBus = busMembers.get(`bus:${netIds[ib]}`)?.length || 0;
+      const aBus = (busMembers.get(`bus:${netIds[ia]}`)?.length || 0) + (topBusMembers.get(`bus:${netIds[ia]}`)?.length || 0);
+      const bBus = (busMembers.get(`bus:${netIds[ib]}`)?.length || 0) + (topBusMembers.get(`bus:${netIds[ib]}`)?.length || 0);
       if (aBus >= 2 && bBus < 2) return -1;
       if (bBus >= 2 && aBus < 2) return 1;
+      const aBundle = bundlePreferredTrackY.has(ia) ? 1 : 0;
+      const bBundle = bundlePreferredTrackY.has(ib) ? 1 : 0;
+      if (aBundle !== bBundle) return bBundle - aBundle;
       const da = Math.abs(endpoints[ia].s.pos.x - endpoints[ia].t.pos.x) + Math.abs(endpoints[ia].s.pos.y - endpoints[ia].t.pos.y);
       const db = Math.abs(endpoints[ib].s.pos.x - endpoints[ib].t.pos.x) + Math.abs(endpoints[ib].s.pos.y - endpoints[ib].t.pos.y);
       return da - db;
@@ -561,7 +969,8 @@ export function computeSchematicWireRoutes(
     const src = useFromTap && w.fromTapPoint ? { x: w.fromTapPoint.x, y: w.fromTapPoint.y } : s.pos;
     const tgt = useToTap && w.tapPoint ? { x: w.tapPoint.x, y: w.tapPoint.y } : t.pos;
     const busKey = `bus:${netId}`;
-    const preferredBusY = (useFromTap || useToTap) ? undefined : sharedBusY.get(busKey);
+    const preferredBusY = useFromTap || useToTap ? undefined : sharedBusY.get(busKey);
+    const preferredTrackY = useFromTap || useToTap ? undefined : bundlePreferredTrackY.get(idx);
 
     const candidates: Point[][] = [];
 
@@ -575,10 +984,9 @@ export function computeSchematicWireRoutes(
 
     if (preferredBusY !== undefined) {
       candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: preferredBusY }, { x: tgt.x, y: preferredBusY }, tgt]));
-      // Alternativa evitando un componente debajo de src si hay obstrucción vertical directa
       for (const dx of [-30, 30, -40, 40]) {
         const sidex = round10(src.x + dx);
-        const exitY = round10(src.y + (s.normal.y !== 0 ? 10 * s.normal.y : 10));
+        const exitY = round10(src.y + (s.normal.y !== 0 ? 15 * s.normal.y : 15));
         candidates.push(cleanupOrthogonalPolyline([
           src,
           { x: src.x, y: exitY },
@@ -590,23 +998,30 @@ export function computeSchematicWireRoutes(
       }
     }
 
+    if (preferredTrackY !== undefined) {
+      candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: preferredTrackY }, { x: tgt.x, y: preferredTrackY }, tgt]));
+    }
+
+    // Candidatos respetando cuello recto (stub de salida) desde bornes superior/inferior
+    const exitSy = round10(src.y + (s.normal.y !== 0 ? 15 * s.normal.y : 10));
+    const enterTy = round10(tgt.y + (t.normal.y !== 0 ? 15 * t.normal.y : -10));
     const baseMidY = round10((src.y + tgt.y) / 2);
     const prevHubY = netHubMidY.get(`${netId}:${w.fromNode}:${w.fromPin}`) ?? netHubMidY.get(`${netId}:${w.toNode}:${w.toPin}`);
-    const midYOffsets = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60];
+    const midYOffsets = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60, 80, -80];
     if (prevHubY !== undefined) {
       candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: prevHubY }, { x: tgt.x, y: prevHubY }, tgt]));
     }
+    candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: exitSy }, { x: tgt.x, y: exitSy }, tgt]));
+    candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: enterTy }, { x: tgt.x, y: enterTy }, tgt]));
     for (const off of midYOffsets) {
       const y = baseMidY + off;
       candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y }, { x: tgt.x, y }, tgt]));
     }
 
-    // Desvíos laterales por canal vertical si la línea directa choca con un aparato intermedio
+    // Desvíos laterales por canal vertical con cuello recto de salida y llegada
     const minX = Math.min(src.x, tgt.x);
     const maxX = Math.max(src.x, tgt.x);
-    const exitSy = round10(src.y + (s.normal.y !== 0 ? 10 * s.normal.y : 10));
-    const enterTy = round10(tgt.y + (t.normal.y !== 0 ? 10 * t.normal.y : -10));
-    for (const dx of [-30, 30, -50, 50, -70, 70, -90, 90]) {
+    for (const dx of [-30, 30, -50, 50, -70, 70, -90, 90, -120, 120]) {
       const vx1 = round10(minX + dx);
       const vx2 = round10(maxX + dx);
       candidates.push(cleanupOrthogonalPolyline([src, { x: src.x, y: exitSy }, { x: vx1, y: exitSy }, { x: vx1, y: enterTy }, { x: tgt.x, y: enterTy }, tgt]));
@@ -616,7 +1031,22 @@ export function computeSchematicWireRoutes(
     let bestPts = candidates[0] || [src, tgt];
     let bestScore = Infinity;
     for (const cand of candidates) {
-      const sc = scorePolyline(cand, netId, w.fromNode, w.toNode, boxes, placed, preferredBusY, prevHubY);
+      const sc = scorePolyline(
+        cand,
+        netId,
+        w.fromNode,
+        w.fromPin,
+        w.toNode,
+        w.toPin,
+        useFromTap ? { x: 0, y: 0 } : s.normal,
+        useToTap ? { x: 0, y: 0 } : t.normal,
+        boxes,
+        pinKeepouts,
+        placed,
+        preferredBusY,
+        prevHubY,
+        preferredTrackY
+      );
       if (sc < bestScore) {
         bestScore = sc;
         bestPts = cand;
@@ -631,11 +1061,20 @@ export function computeSchematicWireRoutes(
       }
     }
 
-    results[idx] = { wireIndex: idx, points: bestPts, isManual: false, netId, junctionPoints: [] };
+    results[idx] = {
+      wireIndex: idx,
+      points: bestPts,
+      isManual: false,
+      netId,
+      netLabel: '',
+      labelPoint: bestPts[0],
+      junctionPoints: [],
+      crossingPoints: [],
+    };
     recordSegments(idx, netId, bestPts, placed);
   }
 
-  // Detectar puntos de empalme (T-junctions) entre cables del mismo net sobre barras compartidas y tapPoints explícitos
+  // 4. Detectar puntos de empalme (T-junctions) entre cables del mismo net sobre barras compartidas y tapPoints explícitos
   for (let i = 0; i < results.length; i++) {
     const r = results[i];
     const w = wires[i];
@@ -664,5 +1103,95 @@ export function computeSchematicWireRoutes(
     r.junctionPoints = junctions;
   }
 
+  // 5. Detectar cruces ortogonales (jump-overs) entre tramos horizontales y verticales de distinta red
+  const verticalSegs = placed.filter((s) => s.axis === 'v');
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+    if (!r || r.points.length < 2) continue;
+    const crossings: Point[] = [];
+    for (let pi = 0; pi < r.points.length - 1; pi++) {
+      const a = r.points[pi];
+      const b = r.points[pi + 1];
+      if (Math.abs(a.y - b.y) >= 1) continue; // Solo saltos en segmentos horizontales
+      const minX = Math.min(a.x, b.x);
+      const maxX = Math.max(a.x, b.x);
+      if (maxX - minX < 16) continue;
+      for (const vSeg of verticalSegs) {
+        if (vSeg.netId === r.netId) continue;
+        if (vSeg.coord > minX + 7 && vSeg.coord < maxX - 7 && a.y > vSeg.min + 4 && a.y < vSeg.max - 4) {
+          const cx = vSeg.coord;
+          const cy = a.y;
+          const nearJunction = r.junctionPoints.some((j) => Math.hypot(j.x - cx, j.y - cy) < 8);
+          if (!nearJunction && !crossings.some((c) => Math.hypot(c.x - cx, c.y - cy) < 4)) {
+            crossings.push({ x: cx, y: cy });
+          }
+        }
+      }
+    }
+    r.crossingPoints = crossings;
+  }
+
+  // 6. Numeración automática equipotencial y posición limpia de etiquetas
+  const netLabels = assignNetLabels(wires, netIds, results, wirePotentials);
+  for (const r of results) {
+    if (!r) continue;
+    r.netLabel = netLabels.get(r.netId) || '1';
+    r.labelPoint = pickWireLabelPoint(r.points, r.junctionPoints, r.crossingPoints);
+  }
+
   return results;
+}
+
+/** Construye un mapa de resúmenes legibles por red eléctrica para inspección/resaltado en tiempo real. */
+export function buildNetSummaries(
+  nodes: Component[],
+  wires: Wire[],
+  routes: RoutedSchematicWire[],
+  wirePotentials?: Record<number, ElectricalPotential>
+): Map<string, NetSummary> {
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const map = new Map<string, NetSummary>();
+
+  routes.forEach((route, idx) => {
+    const w = wires[idx];
+    if (!route || !w) return;
+    let entry = map.get(route.netId);
+    if (!entry) {
+      entry = {
+        netId: route.netId,
+        label: route.netLabel || '1',
+        potential: wirePotentials?.[idx] || 'FLOATING',
+        wireIndices: [],
+        endpoints: [],
+        summaryText: '',
+      };
+      map.set(route.netId, entry);
+    }
+    entry.wireIndices.push(idx);
+    if (entry.potential === 'FLOATING' && wirePotentials?.[idx] && wirePotentials[idx] !== 'FLOATING') {
+      entry.potential = wirePotentials[idx];
+    }
+    const addEp = (nodeId: string, pinId: string) => {
+      if (entry!.endpoints.some((e) => e.nodeId === nodeId && e.pinId === pinId)) return;
+      const node = nodeMap.get(nodeId);
+      entry!.endpoints.push({
+        nodeId,
+        nodeTag: node?.tag || nodeId,
+        pinId,
+      });
+    };
+    addEp(w.fromNode, w.fromPin);
+    addEp(w.toNode, w.toPin);
+  });
+
+  for (const entry of map.values()) {
+    const formatted = entry.endpoints.map((ep) => `${ep.nodeTag}:${ep.pinId}`);
+    if (formatted.length <= 4) {
+      entry.summaryText = formatted.join(' ↔ ');
+    } else {
+      entry.summaryText = `${formatted.slice(0, 3).join(' · ')} (+${formatted.length - 3} bornes)`;
+    }
+  }
+
+  return map;
 }

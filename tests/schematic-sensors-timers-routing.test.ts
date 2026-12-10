@@ -4,9 +4,12 @@ import { PanelConfigSchema } from '@cad/shared-schemas';
 import { simulateStep, generatePanelLayout } from '@cad/simulation-engine';
 import { toggleNodeInNetlist } from '../packages/app-client/src/store/cadHelpers';
 import {
+  buildInteractiveOrthoPreview,
+  buildNetSummaries,
   computeSchematicWireRoutes,
   dragPolylineSegment,
   pointsToSvgPath,
+  pointsToSvgPathWithCrossings,
   projectPointOntoPolyline,
 } from '../packages/app-client/src/schematic/schematicWireRouter';
 import { SWITCHGEAR_BRAND_LIST } from '../packages/app-client/src/panel/brandCatalog';
@@ -276,5 +279,94 @@ describe('Sensores, Temporizadores ON/OFF, Contactos Auxiliares Vinculados y Rut
     const lay = generatePanelLayout(circuit06SensorsTimers.netlist.nodes, abbCfg, circuit06SensorsTimers.netlist.wires);
     const matsAbb = buildIramMaterialsTable(circuit06SensorsTimers.netlist, lay, 'direct_230v', 'abb');
     expect(matsAbb.some((m) => m.brandModel.includes('ABB'))).toBe(true);
+  });
+
+  it('Trazabilidad estilo CADe_SIMU: arcos de salto en cruces, numeración equipotencial IEC, resúmenes de red y trazado ortogonal paso a paso', () => {
+    const tpl = circuit03StarDelta;
+    const sim = simulateStep(tpl.netlist, 0);
+    const routes = computeSchematicWireRoutes(tpl.netlist.nodes, tpl.netlist.wires, sim.wirePotentials);
+
+    // 1. Todas las rutas tienen etiqueta equipotencial (L1/L2/L3/N/PE o número correlativo) y posición de etiqueta finita
+    for (const r of routes) {
+      expect(r.netLabel.length).toBeGreaterThan(0);
+      expect(Number.isFinite(r.labelPoint.x)).toBe(true);
+      expect(Number.isFinite(r.labelPoint.y)).toBe(true);
+    }
+    const labels = new Set(routes.map((r) => r.netLabel));
+    expect(labels.has('L1')).toBe(true);
+    expect(labels.has('L2')).toBe(true);
+    expect(labels.has('L3')).toBe(true);
+    expect(labels.has('N')).toBe(true);
+
+    // 2. Resúmenes de red para modo Rayos X incluyen endpoints reales (Tag:Pin) y texto legible
+    const summaries = buildNetSummaries(tpl.netlist.nodes, tpl.netlist.wires, routes, sim.wirePotentials);
+    expect(summaries.size).toBeGreaterThanOrEqual(4);
+    for (const sum of summaries.values()) {
+      expect(sum.endpoints.length).toBeGreaterThanOrEqual(2);
+      expect(sum.summaryText).toContain(':');
+    }
+
+    // 3. Saltos de cruce (jump-overs): dos cables manuales perpendiculares de distinta red generan arco SVG 'A'
+    const crossNetlist: Netlist = {
+      nodes: [
+        { id: 'a', tag: 'S1', category: 'pushbutton_no', symbolId: 'pushbutton-no', state: {}, dinWidthMm: 22, powerLossW: 0, thermalZone: 'control_logic', x: 100, y: 100 },
+        { id: 'b', tag: 'H1', category: 'pilot_light', symbolId: 'pilot-light', state: {}, dinWidthMm: 22, powerLossW: 0, thermalZone: 'control_logic', x: 300, y: 100 },
+        { id: 'c', tag: 'S2', category: 'pushbutton_no', symbolId: 'pushbutton-no', state: {}, dinWidthMm: 22, powerLossW: 0, thermalZone: 'control_logic', x: 200, y: 20 },
+        { id: 'd', tag: 'H2', category: 'pilot_light', symbolId: 'pilot-light', state: {}, dinWidthMm: 22, powerLossW: 0, thermalZone: 'control_logic', x: 200, y: 220 },
+      ],
+      wires: [
+        {
+          fromNode: 'a',
+          fromPin: '14',
+          toNode: 'b',
+          toPin: 'X1',
+          waypoints: [
+            { x: 130, y: 160 },
+            { x: 130, y: 150 },
+            { x: 330, y: 150 },
+            { x: 330, y: 100 },
+          ],
+        },
+        {
+          fromNode: 'c',
+          fromPin: '14',
+          toNode: 'd',
+          toPin: 'X1',
+          waypoints: [
+            { x: 230, y: 80 },
+            { x: 230, y: 220 },
+          ],
+        },
+      ],
+    };
+    const crossRoutes = computeSchematicWireRoutes(crossNetlist.nodes, crossNetlist.wires);
+    expect(crossRoutes[0].crossingPoints.length).toBe(1);
+    expect(crossRoutes[0].crossingPoints[0]).toEqual({ x: 230, y: 150 });
+    expect(crossRoutes[1].crossingPoints.length).toBe(0); // El salto se dibuja solo en el horizontal
+
+    const arcPath = pointsToSvgPathWithCrossings(crossRoutes[0].points, crossRoutes[0].crossingPoints, 4.5);
+    expect(arcPath).toContain('A 4.5 4.5 0 0 1');
+
+    // Caso límite: sin cruces, pointsToSvgPathWithCrossings coincide exactamente con pointsToSvgPath
+    expect(pointsToSvgPathWithCrossings(crossRoutes[1].points, [], 4.5)).toBe(pointsToSvgPath(crossRoutes[1].points));
+
+    // 4. Dibujo ortogonal paso a paso (CADe_SIMU): garantiza ángulos estrictos de 90° en todos los tramos
+    const stepPts = buildInteractiveOrthoPreview(
+      { x: 100, y: 100 },
+      [
+        { x: 100, y: 180 },
+        { x: 260, y: 180 },
+      ],
+      { x: 260, y: 250 }
+    );
+    expect(stepPts.length).toBe(4);
+    for (let i = 0; i < stepPts.length - 1; i++) {
+      const a = stepPts[i];
+      const b = stepPts[i + 1];
+      expect(Math.abs(a.x - b.x) < 1 || Math.abs(a.y - b.y) < 1).toBe(true);
+    }
+    // Caso límite: cursor nulo o colineal no rompe la polilínea
+    const singlePts = buildInteractiveOrthoPreview({ x: 50, y: 50 }, [], { x: 50, y: 120 });
+    expect(singlePts).toEqual([{ x: 50, y: 50 }, { x: 50, y: 120 }]);
   });
 });

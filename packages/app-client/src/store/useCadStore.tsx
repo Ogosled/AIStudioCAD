@@ -101,7 +101,7 @@ export interface CadStoreState {
   deleteComponent: (id: string) => void; duplicateSelected: () => void;
   undo: () => void; redo: () => void;
   addWire: (wire: Wire) => void;
-  connectWireTap: (args: { fromNode: string; fromPin: string; targetWireIndex: number; tapPoint: WayPoint; fromTapPoint?: WayPoint }) => void;
+  connectWireTap: (args: { fromNode: string; fromPin: string; targetWireIndex: number; tapPoint: WayPoint; fromTapPoint?: WayPoint; waypoints?: WayPoint[] }) => void;
   branchFromWire: (wireIndex: number, ySnap: number) => void;
   deleteWire: (wireIndex: number) => void; shiftWireBend: (wireIndex: number) => void;
   updateWireBend: (wireIndex: number, bendX: number, bendY: number) => void;
@@ -483,7 +483,7 @@ export const CadStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     ...prev, wires: toolModeRef.current === 'wire_bus3' ? [...prev.wires, ...buildBus3Wires(prev.nodes.find((n) => n.id === wire.fromNode), prev.nodes.find((n) => n.id === wire.toNode), wire)] : [...prev.wires, wire],
   })), [pushNetlist]);
   const connectWireTap = useCallback(
-    (args: { fromNode: string; fromPin: string; targetWireIndex: number; tapPoint: WayPoint; fromTapPoint?: WayPoint }) => {
+    (args: { fromNode: string; fromPin: string; targetWireIndex: number; tapPoint: WayPoint; fromTapPoint?: WayPoint; waypoints?: WayPoint[] }) => {
       pushNetlist((prev) => {
         const targetWire = prev.wires[args.targetWireIndex];
         if (!targetWire) return prev;
@@ -521,6 +521,7 @@ export const CadStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           toPin,
           tapPoint: cleanTap,
           ...(cleanFromTap ? { fromTapPoint: cleanFromTap } : {}),
+          ...(args.waypoints && args.waypoints.length >= 2 ? { waypoints: args.waypoints } : {}),
         };
         return { ...prev, wires: [...prev.wires, newWire] };
       });
