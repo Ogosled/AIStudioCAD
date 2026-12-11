@@ -283,6 +283,7 @@ export function buildLightingDocxBytes(
 
   bodyXml += wHeading('Conclusiones');
   bodyXml += wPara(doc.texts.conclusions);
+  bodyXml += wPara('Documento técnico generado con Artemis Studio — Luminotecnia 3D · IRAM / AEA 90364.', { sizeHalfPt: 17, color: '64748B', spaceAfter: 80 });
 
   if (hasImage) {
     // Salto de página + Imagen del Plano IRAM A3 ajustada al ancho imprimible Word
@@ -593,7 +594,7 @@ function createA4ReportSvgPages(
       `<text x="742" y="50" text-anchor="end" font-size="9" fill="#64748b" font-family="Consolas, monospace">${escapeXml(doc.meta.date)}</text>` +
       pageBody +
       `<line x1="52" y1="1072" x2="742" y2="1072" stroke="#cbd5e1" stroke-width="1"/>` +
-      `<text x="52" y="1090" font-size="8.5" fill="#64748b" font-family="Consolas, monospace">${escapeXml(doc.meta.authorName)} · ${escapeXml(doc.meta.authorLicense)}</text>` +
+      `<text x="52" y="1090" font-size="8.5" fill="#64748b" font-family="Consolas, monospace">${escapeXml(doc.meta.authorName)} · ${escapeXml(doc.meta.authorLicense)} · Artemis Studio</text>` +
       `<text x="742" y="1090" text-anchor="end" font-size="8.5" font-weight="bold" fill="#0f172a" font-family="Consolas, monospace">Página ${idx + 1} / ${totalPages}</text>`;
     return svg;
   });

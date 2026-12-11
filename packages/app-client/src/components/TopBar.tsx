@@ -21,6 +21,9 @@ import { computeSchematicWireRoutes } from '../schematic/schematicWireRouter';
 import { computeCrossReferences } from '../schematic/crossReferences';
 import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
 import { showToast } from '../utils/toastBus';
+import { ArtemisLogo } from './ArtemisLogo';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { InstallGuideModal } from './OfflineInstallBanner';
 
 const LS_KEY = 'cad-ei:last-project';
 const toB64 = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -49,21 +52,23 @@ export const TopBar: React.FC = () => {
   } = useCadStore();
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [libraryName, setLibraryName] = useState('');
   const moreRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useDismissiblePopover('topbar-more', moreOpen, () => setMoreOpen(false), moreRef);
+  const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
 
   const autoTabs: { id: WorkspaceTab; label: string }[] = [
     { id: 'schematic', label: 'Esquema' },
     { id: 'panel2d', label: 'Tablero 2D' },
     { id: 'docs_catalog', label: 'BOM / Catálogo' },
-    { id: 'calc_aea', label: 'Cálculo AEA' },
+    { id: 'calc_aea', label: 'Cálculo Eléctrico' },
   ];
 
   const lightTabs: { id: LightingTab; label: string }[] = [
     { id: 'studio3d', label: 'Escena 3D' },
-    { id: 'calc_aea', label: 'Cálculo AEA' },
+    { id: 'calc_aea', label: 'Cálculo Eléctrico' },
     { id: 'panel', label: 'Tablero' },
     { id: 'report_plan', label: 'Memoria y Planos' },
   ];
@@ -157,15 +162,20 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => { setMoreOpen(false); setActiveModule('home'); }}
-          title="Volver a la página de Inicio"
-          className={`inline-flex items-center gap-0.5 py-1.5 px-2 -ml-1.5 rounded-full text-[13px] font-medium tracking-[-0.01em] transition-colors touch-manipulation shrink-0 ${
+          title="Volver a la página de Inicio — Artemis Studio"
+          aria-label="Volver a Inicio — Artemis Studio"
+          className={`inline-flex items-center gap-1.5 py-1.5 px-2 -ml-1.5 rounded-full text-[13px] font-medium tracking-[-0.01em] transition-colors touch-manipulation shrink-0 ${
             isDark
-              ? 'text-white/80 hover:text-white hover:bg-white/[0.07]'
-              : 'text-[#1D1D1F]/80 hover:text-[#1D1D1F] hover:bg-black/[0.05]'
+              ? 'text-white/85 hover:text-white hover:bg-white/[0.07]'
+              : 'text-[#1D1D1F]/85 hover:text-[#1D1D1F] hover:bg-black/[0.05]'
           }`}
         >
-          <ChevronLeft className="w-4 h-4 shrink-0" />
-          <span>Inicio</span>
+          <ChevronLeft className="w-3.5 h-3.5 opacity-65 shrink-0" />
+          <ArtemisLogo size={17} variant="inline" isDark={isDark} className="shrink-0" />
+          <span className="hidden lg:inline font-semibold tracking-[-0.02em]">
+            Artemis <span className="font-normal opacity-65">Studio</span>
+          </span>
+          <span className="lg:hidden">Inicio</span>
         </button>
 
         {activeModule === 'automation' && (
@@ -197,9 +207,9 @@ export const TopBar: React.FC = () => {
         )}
       </div>
 
-      {/* Zona Central: Control Segmentado estilo macOS / Título centrado en Cálculo AEA */}
+      {/* Zona Central: Control Segmentado estilo macOS / Título centrado en Cálculo Eléctrico */}
       {activeModule === 'automation' && (
-        <nav aria-label="Vistas de Automatización" className={`hidden md:flex items-center gap-0.5 ${segmentedShellCls}`}>
+        <nav aria-label="Vistas de Automatismo" className={`hidden md:flex items-center gap-0.5 ${segmentedShellCls}`}>
           {autoTabs.map((t, idx) => {
             const active = t.id === 'docs_catalog' ? isDocsActive : activeTab === t.id;
             return (
@@ -242,7 +252,7 @@ export const TopBar: React.FC = () => {
 
       {activeModule === 'sizing' && (
         <div className="hidden md:block text-[14px] font-semibold tracking-[-0.02em] whitespace-nowrap">
-          Cálculo Eléctrico AEA
+          Cálculo Eléctrico
         </div>
       )}
 
@@ -390,7 +400,7 @@ export const TopBar: React.FC = () => {
                     type="button"
                     aria-label="Guardar en biblioteca"
                     onClick={() => {
-                      const saved = saveProjectToLibrary(libraryName || netlist.name || 'Proyecto CAD');
+                      const saved = saveProjectToLibrary(libraryName || netlist.name || 'Proyecto Artemis');
                       setLibraryName('');
                       showToast(`Guardado en biblioteca: ${saved.name}`, 'success');
                     }}
@@ -443,6 +453,23 @@ export const TopBar: React.FC = () => {
               </div>
 
               <div className={`my-1.5 border-t ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`} />
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMoreOpen(false);
+                    if (isInstallable) {
+                      const ok = await install();
+                      if (ok) showToast('Artemis Studio instalada para uso sin conexión', 'success');
+                    } else {
+                      setInstallGuideOpen(true);
+                    }
+                  }}
+                  className={menuItemCls}
+                >
+                  <Download className="w-3.5 h-3.5 opacity-70" /> Instalar app sin conexión
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => { toggleTheme(); setMoreOpen(false); }}
@@ -455,6 +482,15 @@ export const TopBar: React.FC = () => {
           )}
         </div>
       </div>
+
+      {installGuideOpen && (
+        <InstallGuideModal
+          isDark={isDark}
+          isIOS={isIOS}
+          isAndroid={isAndroid}
+          onClose={() => setInstallGuideOpen(false)}
+        />
+      )}
     </header>
   );
 };

@@ -129,8 +129,8 @@ describe('Automatización, Store, Tablero 2D y Calculadora Eléctrica (@cad/app-
         <ElectricalCalcAeaView context="standalone" />
       </CadStoreProvider>
     );
-    expect(screen.getByText(/Verificación Eléctrica Normativa AEA 90364/i)).toBeTruthy();
-    expect(screen.getByText(/Sección Sugerida/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Cálculo Eléctrico/i })).toBeTruthy();
+    expect(screen.getByText(/Parámetros del Circuito/i)).toBeTruthy();
     expect(screen.getByRole('img', { name: /Gráfico de coordinación tiempo-corriente/i })).toBeTruthy();
 
     // Planilla Multicircuito R-S-T, compensación cos φ y botón Generar Tablero 2D

@@ -125,7 +125,7 @@ export function buildPdfDocumentFromPages(
   }
 
   offsets.push(bytePos);
-  pushText(`${infoId} 0 obj\n<< /Title (${toAscii(title)}) /Creator (CAD Electrico Industrial IRAM) /Producer (IRAM PDF Engine) >>\nendobj\n`);
+  pushText(`${infoId} 0 obj\n<< /Title (${toAscii(title)}) /Creator (Artemis Studio) /Producer (Artemis Studio PDF Engine) >>\nendobj\n`);
 
   const xrefPos = bytePos;
   pushText(`xref\n0 ${offsets.length}\n`);

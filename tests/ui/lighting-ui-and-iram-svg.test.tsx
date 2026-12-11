@@ -197,7 +197,7 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
       </CadStoreProvider>
     );
 
-    expect(screen.getByText('Cálculo Eléctrico AEA 90364')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cálculo Eléctrico', level: 1 })).toBeTruthy();
     expect(screen.getByText('Potencia Instalada')).toBeTruthy();
     expect(screen.getByText('Auditoría de Circuitos')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Generar Tablero 2D/i })).toBeTruthy();
@@ -250,8 +250,8 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
       />
     );
 
-    expect(screen.getByText('Tablero Seccional de Iluminación')).toBeTruthy();
-    expect(screen.getByText('Frente Modular 1:1')).toBeTruthy();
+    expect(screen.getByText('Tablero de Iluminación')).toBeTruthy();
+    expect(screen.queryByText('Frente Modular 1:1')).toBeNull();
     expect(screen.getByRole('img', { name: /Esquema Unifilar Sincronizado/i })).toBeTruthy();
 
     // Cambiar derecha a Mini-Planta y luego a Materiales

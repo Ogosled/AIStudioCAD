@@ -786,7 +786,7 @@ export function generateLightingPanelDxf(board: LightingPanelBoard): string {
     10,
     H + 4,
     7.5,
-    `${board.enclosureLabel} | ${board.usedModules}/${board.capacityModules} mod. | Reserva ${board.reservePct}% | ${board.totalInstalledWatts}W`,
+    `ARTEMIS STUDIO | ${board.enclosureLabel} | ${board.usedModules}/${board.capacityModules} mod. | Reserva ${board.reservePct}% | ${board.totalInstalledWatts}W`,
     3
   );
 

@@ -1804,7 +1804,7 @@ export const Lighting3DCanvas: React.FC<Lighting3DCanvasProps> = ({
           }`}
         >
           <Crosshair className="w-3.5 h-3.5 shrink-0" />
-          <span>Haz clic dentro del recinto para colocar</span>
+          <span>Modo colocar</span>
         </div>
       )}
 

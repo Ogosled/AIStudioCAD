@@ -1,5 +1,6 @@
 import React from 'react';
 import { IramDimension } from '../blueprint/IramSheetFrameA3';
+import { ArtemisIramSeal } from '../components/ArtemisLogo';
 import type { NetlistCircuitAudit } from '../sizing/aea90364Engine';
 import type {
   DaylightConfig,
@@ -771,9 +772,10 @@ export const IramLightingPlanSvg: React.FC<IramLightingPlanSvgProps> = ({
         <text x={RIGHT_X + 57.5} y={TITLE_Y + 154} textAnchor="middle" fontSize={7.2} fontWeight="bold" fill="#475569">FORMATO</text>
         <text x={RIGHT_X + 57.5} y={TITLE_Y + 176} textAnchor="middle" fontSize={12} fontWeight="bold" fill="#0f172a">IRAM A3</text>
 
-        <text x={RIGHT_X + 126} y={TITLE_Y + 154} fontSize={7.2} fontWeight="bold" fill="#475569">DOCUMENTO GENERADO POR:</text>
-        <text x={RIGHT_X + 126} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">ELECTROCAD STUDIO — LUMINOTECNIA 3D</text>
-        <text x={RIGHT_X + 126} y={TITLE_Y + 186} fontSize={7} fill="#64748b">Unidades en metros (m) · Símbolos IRAM 2010 / IEC 60617</text>
+        <ArtemisIramSeal x={RIGHT_X + 124} y={TITLE_Y + 148} size={30} color="#0f172a" />
+        <text x={RIGHT_X + 162} y={TITLE_Y + 154} fontSize={7.2} fontWeight="bold" fill="#475569">DOCUMENTO GENERADO POR:</text>
+        <text x={RIGHT_X + 162} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">ARTEMIS STUDIO — LUMINOTECNIA 3D</text>
+        <text x={RIGHT_X + 162} y={TITLE_Y + 186} fontSize={7} fill="#64748b">Unidades en metros (m) · Símbolos IRAM 2010 / IEC 60617</text>
 
         <text x={1537} y={TITLE_Y + 154} textAnchor="middle" fontSize={7.2} fontWeight="bold" fill="#475569">LÁMINA</text>
         <text x={1537} y={TITLE_Y + 178} textAnchor="middle" fontSize={13.5} fontWeight="bold" fill="#b91c1c">1 / 1</text>

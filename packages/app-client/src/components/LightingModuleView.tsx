@@ -19,7 +19,10 @@ import {
   ChevronDown,
   LampCeiling,
   X,
+  Hand,
 } from 'lucide-react';
+import { MobileBottomSheet } from './MobileBottomSheet';
+import { NumericStepperInput } from './NumericStepperInput';
 import { useCadStore } from '../store/useCadStore';
 import { auditLightingRoomsAea } from '../sizing/aea90364Engine';
 import {
@@ -591,9 +594,9 @@ export const LightingModuleView: React.FC = () => {
             <div className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center ${isDark ? 'bg-[#0A84FF]/15 text-[#2997FF]' : 'bg-[#0066CC]/10 text-[#0066CC]'}`}>
               <Lightbulb className="w-6 h-6" />
             </div>
-            <h3 className="font-semibold text-lg tracking-tight">Sin recintos creados aún</h3>
+            <h3 className="font-semibold text-lg tracking-tight">Sin recintos</h3>
             <p className={`text-[13px] leading-relaxed ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
-              Crea primero al menos un recinto en Escena 3D para generar la Memoria Técnica y el Plano IRAM 2010.
+              Creá un recinto en Escena 3D para generar el plano y la memoria.
             </p>
             <button
               type="button"
@@ -662,14 +665,11 @@ export const LightingModuleView: React.FC = () => {
     return (
       <div className={`flex flex-1 items-center justify-center p-5 overflow-y-auto animate-view-enter ${isDark ? 'bg-[#0A0B0F] text-[#F5F5F7]' : 'bg-[#F2F4F8] text-[#1D1D1F]'}`}>
         <div className={`max-w-lg w-full rounded-[28px] border p-7 sm:p-8 space-y-6 shadow-[0_20px_60px_rgba(0,0,0,0.08)] ${isDark ? 'bg-[#161618] border-white/[0.08]' : 'bg-white border-black/[0.06]'}`}>
-          <div className="space-y-2">
-            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isDark ? 'bg-[#0A84FF]/15 text-[#2997FF]' : 'bg-[#0071E3]/10 text-[#0071E3]'}`}>
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center ${isDark ? 'bg-[#0A84FF]/15 text-[#2997FF]' : 'bg-[#0071E3]/10 text-[#0071E3]'}`}>
               <LampCeiling className="w-5 h-5" />
             </div>
-            <h2 className="font-semibold text-xl sm:text-2xl tracking-[-0.02em]">Nuevo Espacio de Iluminación</h2>
-            <p className={`text-[13px] leading-relaxed ${mutedText}`}>
-              Define las medidas del aula, oficina o taller para visualizar la iluminación en 3D y calcular los niveles de lux al instante.
-            </p>
+            <h2 className="font-semibold text-xl tracking-[-0.02em]">Nuevo Recinto</h2>
           </div>
 
           <div className="grid grid-cols-2 gap-3.5 text-xs">
@@ -695,20 +695,43 @@ export const LightingModuleView: React.FC = () => {
             </label>
             {wizardShape !== 'custom_poly' && (
               <>
-                <label>
-                  <span className={`font-medium ${mutedText}`}>Largo X (m)</span>
-                  <input type="number" step="0.5" min={2} max={50} value={wizardLen} onChange={(e) => setWizardLen(Math.max(2, Number(e.target.value) || 4))} className={inputCls} />
-                </label>
-                <label>
-                  <span className={`font-medium ${mutedText}`}>Ancho Y (m)</span>
-                  <input type="number" step="0.5" min={2} max={50} value={wizardWid} onChange={(e) => setWizardWid(Math.max(2, Number(e.target.value) || 4))} className={inputCls} />
-                </label>
+                <NumericStepperInput
+                  label="Largo X"
+                  unit="m"
+                  min={2}
+                  max={50}
+                  step={0.5}
+                  compact
+                  value={wizardLen}
+                  onChange={setWizardLen}
+                  isDark={isDark}
+                />
+                <NumericStepperInput
+                  label="Ancho Y"
+                  unit="m"
+                  min={2}
+                  max={50}
+                  step={0.5}
+                  compact
+                  value={wizardWid}
+                  onChange={setWizardWid}
+                  isDark={isDark}
+                />
               </>
             )}
-            <label className={wizardShape === 'custom_poly' ? 'col-span-2' : ''}>
-              <span className={`font-medium ${mutedText}`}>Altura Techo Z (m)</span>
-              <input type="number" step="0.2" min={2.2} max={18} value={wizardHeight} onChange={(e) => setWizardHeight(Math.max(2.2, Number(e.target.value) || 3))} className={inputCls} />
-            </label>
+            <div className={wizardShape === 'custom_poly' ? 'col-span-2' : ''}>
+              <NumericStepperInput
+                label="Altura Techo Z"
+                unit="m"
+                min={2.2}
+                max={18}
+                step={0.2}
+                compact
+                value={wizardHeight}
+                onChange={setWizardHeight}
+                isDark={isDark}
+              />
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
@@ -1066,11 +1089,11 @@ export const LightingModuleView: React.FC = () => {
           </div>
         </div>
 
-        {/* CÁPSULA CENTRAL FLOTANTE EXACTA A LA REFERENCIA: [ 3D | Planta 2D ]  Colocar  Optimizar */}
+        {/* CÁPSULA CENTRAL FLOTANTE ESCRITORIO: [ 3D | Planta 2D ]  Colocar  Optimizar */}
         <div
-          className={`absolute top-14 sm:top-3.5 left-1/2 -translate-x-1/2 ${
+          className={`hidden lg:flex absolute top-3.5 left-1/2 -translate-x-1/2 ${
             controlsOpen ? 'lg:left-[calc(50%-165px)]' : 'lg:left-1/2'
-          } z-20 flex items-center gap-1.5 p-1.5 rounded-full border backdrop-blur-2xl transition-all ${glassPillShell}`}
+          } z-20 items-center gap-1.5 p-1.5 rounded-full border backdrop-blur-2xl transition-all ${glassPillShell}`}
         >
           <div
             className={`flex items-center p-0.5 rounded-full ${
@@ -1140,19 +1163,84 @@ export const LightingModuleView: React.FC = () => {
           </button>
         </div>
 
-        {/* Botón flotante para abrir el inspector en móvil o cuando se oculta */}
+        {/* Botón flotante para abrir el inspector en escritorio cuando se oculta */}
         {!controlsOpen && (
           <button
             type="button"
             onClick={() => setControlsOpen(true)}
-            className={`absolute top-3.5 right-3.5 z-20 h-9 px-3.5 rounded-full border backdrop-blur-xl text-[12px] font-medium flex items-center gap-1.5 transition-colors ${glassPillShell}`}
+            className={`hidden lg:flex absolute top-3.5 right-3.5 z-20 h-9 px-3.5 rounded-full border backdrop-blur-xl text-[12px] font-medium items-center gap-1.5 transition-colors ${glassPillShell}`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" /> Parámetros
           </button>
         )}
 
+        {/* BARRA TÁCTIL INFERIOR MÓVIL (zona del pulgar con objetivos ≥ 44px) */}
+        <div
+          role="toolbar"
+          aria-label="Controles táctiles de luminotecnia"
+          className={`lg:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full border backdrop-blur-2xl max-w-[calc(100%-16px)] ${glassPillShell}`}
+        >
+          <button
+            type="button"
+            aria-pressed={placeMode}
+            onClick={() => setPlaceMode((v) => !v)}
+            className={`min-h-[44px] px-3 rounded-full text-[12px] font-medium flex items-center gap-1.5 transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
+              placeMode
+                ? isDark
+                  ? 'bg-[#0A84FF]/22 text-[#60A5FA] ring-1 ring-[#0A84FF]/55'
+                  : 'bg-[#0071E3]/14 text-[#0071E3] ring-1 ring-[#0071E3]/40'
+                : isDark
+                  ? 'text-[#D1D1D6] active:bg-white/[0.10]'
+                  : 'text-[#3A3A3C] active:bg-black/[0.06]'
+            }`}
+            title={placeMode ? 'Modo Colocar luminarias al tocar' : 'Modo Navegar: rota y haz zoom sin colocar luminarias'}
+          >
+            {placeMode ? <LampCeiling className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+            <span>{placeMode ? 'Colocar' : 'Navegar'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCameraMode((m) => (m === '3d' ? '2d' : '3d'))}
+            aria-label={`Cambiar a vista ${cameraMode === '3d' ? 'Planta 2D' : '3D'}`}
+            className={`min-w-[44px] min-h-[44px] px-2.5 rounded-full text-[12px] font-semibold flex items-center justify-center transition-colors touch-manipulation shrink-0 ${
+              isDark ? 'bg-white/[0.08] text-white active:bg-white/[0.16]' : 'bg-black/[0.05] text-[#1D1D1F] active:bg-black/[0.10]'
+            }`}
+          >
+            {cameraMode === '3d' ? '2D' : '3D'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOptimizePlacement}
+            className={`min-h-[44px] px-3.5 rounded-full text-white text-[12px] font-medium transition-colors touch-manipulation whitespace-nowrap shadow-sm shrink-0 ${
+              isDark ? 'bg-[#0A84FF] active:bg-[#2997FF]' : 'bg-[#0071E3] active:bg-[#0077ED]'
+            }`}
+          >
+            Optimizar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setControlsOpen((v) => !v)}
+            aria-label="Abrir parámetros"
+            className={`min-w-[44px] min-h-[44px] px-3 rounded-full text-[12px] font-medium flex items-center gap-1.5 transition-colors touch-manipulation shrink-0 ${
+              controlsOpen
+                ? isDark
+                  ? 'bg-[#2C2C2E] text-white'
+                  : 'bg-[#1D1D1F] text-white'
+                : isDark
+                  ? 'text-[#D1D1D6] active:bg-white/[0.10]'
+                  : 'text-[#3A3A3C] active:bg-black/[0.06]'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span className="hidden xs:inline">Ajustes</span>
+          </button>
+        </div>
+
         {/* PÍLDORA FOTOMÉTRICA INFERIOR-IZQUIERDA EXACTA A LA REFERENCIA: 520 lx · U0 0.72 · 8 u. */}
-        <div ref={kpiRef} className="absolute bottom-4 left-4 z-20">
+        <div ref={kpiRef} className="absolute bottom-[76px] left-3 lg:bottom-4 lg:left-4 z-20">
           {kpiDetailsOpen && (
             <div
               className={`mb-2 w-72 sm:w-80 rounded-2xl border backdrop-blur-2xl p-3.5 space-y-2 text-[11.5px] ${
@@ -1214,31 +1302,21 @@ export const LightingModuleView: React.FC = () => {
           </button>
         </div>
 
-        {/* INSPECTOR FLOTANTE DERECHO ESTILO REFERENCIA (CON 4 PESTAÑAS: Recinto | Luminarias | Ventanas | Obstáculos) */}
-        {controlsOpen && selectedRoom && (
-          <aside
-            className={`fixed inset-x-3 bottom-[114px] max-h-[52dvh] lg:inset-x-auto lg:absolute lg:top-4 lg:right-4 lg:bottom-4 lg:max-h-none lg:w-[322px] rounded-[26px] border backdrop-blur-2xl flex flex-col overflow-hidden z-30 transition-all ${
+        {/* INSPECTOR FLOTANTE DERECHO (ESCRITORIO) / BOTTOM SHEET DESLIZABLE (CELULAR) */}
+        {selectedRoom && (
+          <MobileBottomSheet
+            open={controlsOpen}
+            onClose={() => setControlsOpen(false)}
+            title="Parámetros"
+            subtitle={selectedRoom.name}
+            isDark={isDark}
+            desktopHiddenClass="lg:hidden"
+            desktopAsideClassName={`lg:inset-x-auto lg:absolute lg:top-4 lg:right-4 lg:bottom-4 lg:max-h-none lg:w-[322px] lg:rounded-[26px] lg:border lg:pb-0 lg:z-30 ${
               isDark
-                ? 'bg-[#161618]/95 border-white/[0.10] text-[#F5F5F7] shadow-[0_20px_54px_rgba(0,0,0,0.65)]'
-                : 'bg-white/95 border-black/[0.06] text-[#1D1D1F] shadow-[0_20px_54px_rgba(15,23,42,0.10)]'
+                ? 'lg:bg-[#161618]/95 lg:border-white/[0.10] lg:shadow-[0_20px_54px_rgba(0,0,0,0.65)]'
+                : 'lg:bg-white/95 lg:border-black/[0.06] lg:shadow-[0_20px_54px_rgba(15,23,42,0.10)]'
             }`}
           >
-            {/* Cabecera compacta móvil para ocultar sin solapar pestañas */}
-            <div className={`lg:hidden flex items-center justify-between px-4 py-2 border-b shrink-0 ${
-              isDark ? 'border-white/[0.08]' : 'border-black/[0.05]'
-            }`}>
-              <span className="text-[12px] font-semibold">Parámetros</span>
-              <button
-                type="button"
-                aria-label="Ocultar parámetros"
-                onClick={() => setControlsOpen(false)}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
-                  isDark ? 'bg-white/[0.08] text-white/80' : 'bg-black/[0.05] text-[#1D1D1F]/70'
-                }`}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
 
             {/* Cabecera de 4 pestañas icono-arriba (Recinto | Luminarias | Ventanas | Obstáculos) */}
             <div
@@ -1347,33 +1425,31 @@ export const LightingModuleView: React.FC = () => {
                     </label>
                   </div>
 
-                  {/* Controles 2x2 limpios como la referencia */}
+                  {/* Controles 2x2 limpios con teclado numérico y botones rápidos − / + */}
                   {selectedRoom.shape !== 'custom_poly' && (
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
-                      <label>
-                        <span className={`text-[11px] font-medium ${mutedText}`}>Largo X (m)</span>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={2}
-                          max={50}
-                          value={selectedRoom.lengthM}
-                          onChange={(e) => updateSelectedRoom({ lengthM: Math.max(2, Number(e.target.value) || 4) })}
-                          className={inputCls}
-                        />
-                      </label>
-                      <label>
-                        <span className={`text-[11px] font-medium ${mutedText}`}>Ancho Y (m)</span>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={2}
-                          max={50}
-                          value={selectedRoom.widthM}
-                          onChange={(e) => updateSelectedRoom({ widthM: Math.max(2, Number(e.target.value) || 4) })}
-                          className={inputCls}
-                        />
-                      </label>
+                      <NumericStepperInput
+                        label="Largo X"
+                        unit="m"
+                        min={2}
+                        max={50}
+                        step={0.5}
+                        compact
+                        value={selectedRoom.lengthM}
+                        onChange={(next) => updateSelectedRoom({ lengthM: Math.max(2, next) })}
+                        isDark={isDark}
+                      />
+                      <NumericStepperInput
+                        label="Ancho Y"
+                        unit="m"
+                        min={2}
+                        max={50}
+                        step={0.5}
+                        compact
+                        value={selectedRoom.widthM}
+                        onChange={(next) => updateSelectedRoom({ widthM: Math.max(2, next) })}
+                        isDark={isDark}
+                      />
                     </div>
                   )}
 
@@ -1542,11 +1618,11 @@ export const LightingModuleView: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
                       <label>
                         <span className={`text-[11px] font-medium ${mutedText}`}>Recorte X</span>
-                        <input type="number" step="0.05" min={0.2} max={0.7} value={selectedRoom.cutWidthFrac} onChange={(e) => updateSelectedRoom({ cutWidthFrac: Number(e.target.value) || 0.45 })} className={inputCls} />
+                        <input type="number" inputMode="decimal" step="0.05" min={0.2} max={0.7} value={selectedRoom.cutWidthFrac} onChange={(e) => updateSelectedRoom({ cutWidthFrac: Number(e.target.value) || 0.45 })} className={inputCls} />
                       </label>
                       <label>
                         <span className={`text-[11px] font-medium ${mutedText}`}>Recorte Y</span>
-                        <input type="number" step="0.05" min={0.2} max={0.7} value={selectedRoom.cutDepthFrac} onChange={(e) => updateSelectedRoom({ cutDepthFrac: Number(e.target.value) || 0.45 })} className={inputCls} />
+                        <input type="number" inputMode="decimal" step="0.05" min={0.2} max={0.7} value={selectedRoom.cutDepthFrac} onChange={(e) => updateSelectedRoom({ cutDepthFrac: Number(e.target.value) || 0.45 })} className={inputCls} />
                       </label>
                     </div>
                   )}
@@ -1761,8 +1837,8 @@ export const LightingModuleView: React.FC = () => {
                       Ubicación individual
                     </div>
                     {selectedRoomLums.length === 0 ? (
-                      <div className={`text-[11.5px] leading-relaxed p-3 rounded-2xl border ${innerCardCls} ${mutedText}`}>
-                        Haz clic en el recinto con <strong>Colocar</strong> o pulsa <strong>Optimizar</strong> para distribuirlas automáticamente.
+                      <div className={`text-[11.5px] p-3 rounded-2xl border ${innerCardCls} ${mutedText}`}>
+                        Sin luminarias.
                       </div>
                     ) : (
                       <>
@@ -2131,7 +2207,7 @@ export const LightingModuleView: React.FC = () => {
                 </div>
               )}
             </div>
-          </aside>
+          </MobileBottomSheet>
         )}
       </div>
     </div>

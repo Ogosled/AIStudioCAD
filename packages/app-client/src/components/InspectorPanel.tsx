@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCw, Trash2, Power, Tag, Link2, AlertOctagon, Copy, Flame, Radio, Timer, Check, X, Cpu } from 'lucide-react';
 import { getSymbolById } from '@cad/symbol-assets';
 import type { Component, Wire } from '@cad/shared-schemas';
+import { MobileBottomSheet } from './MobileBottomSheet';
 
 export interface InspectorPanelProps {
   selectedNode: Component;
@@ -139,60 +140,64 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     ? 'p-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7] transition-colors'
     : 'p-1.5 rounded-full bg-black/[0.05] hover:bg-black/[0.10] text-[#1D1D1F] transition-colors';
 
-  return (
-    <aside
-      className={`flex flex-col fixed bottom-[52px] inset-x-0 max-h-[55dvh] rounded-t-3xl border-t md:absolute md:top-3 md:right-3 md:bottom-3 md:left-auto md:max-h-none md:w-[276px] md:rounded-2xl md:border p-3.5 text-xs space-y-3 overflow-y-auto z-40 shrink-0 backdrop-blur-2xl ${
-        isDark
-          ? 'bg-[#141416]/95 border-white/[0.10] text-[#F5F5F7] shadow-[0_16px_42px_rgba(0,0,0,0.6)]'
-          : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.10)]'
-      }`}
-    >
-      {/* Cabecera limpia del Inspector Flotante */}
-      <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isDark ? 'bg-[#0A84FF]/20 text-[#2997FF]' : 'bg-[#0066CC]/10 text-[#0066CC]'}`}>
-            <Tag className="w-3.5 h-3.5" />
-          </span>
-          <span className="font-semibold text-[13px] tracking-tight truncate">{selectedNode.tag}</span>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {canManuallyToggle && (
-            <button
-              onClick={() => onToggleAction(selectedNode.id)}
-              title="Accionar"
-              className="p-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white transition-colors"
-            >
-              <Power className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <button onClick={onDuplicate} title="Duplicar (Ctrl+D)" className={iconActionCls}>
-            <Copy className="w-3.5 h-3.5" />
-          </button>
-          <button onClick={() => onRotate(selectedNode.id)} title="Rotar 90° (R)" className={iconActionCls}>
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => onDelete(selectedNode.id)}
-            aria-label="Eliminar componente"
-            title="Eliminar (Supr)"
-            className={`p-1.5 rounded-full transition-colors touch-manipulation ${
-              isDark ? 'bg-[#FF453A]/15 text-[#FF453A] hover:bg-[#FF453A] hover:text-white' : 'bg-[#DC2626]/10 text-[#DC2626] hover:bg-[#DC2626] hover:text-white'
-            }`}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-          {onClose && (
-            <button onClick={onClose} aria-label="Cerrar inspector" title="Cerrar inspector" className={`${iconActionCls} touch-manipulation`}>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+  const quickActionBar = (mobile: boolean) => (
+    <div className={`flex items-center gap-1.5 ${mobile ? 'flex-wrap pb-1' : 'shrink-0'}`}>
+      {canManuallyToggle && (
+        <button
+          type="button"
+          onClick={() => onToggleAction(selectedNode.id)}
+          title="Accionar"
+          className={`${mobile ? 'min-h-[40px] px-3 gap-1.5 text-[12px] font-medium' : 'p-1.5'} rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white flex items-center justify-center transition-colors touch-manipulation`}
+        >
+          <Power className="w-3.5 h-3.5" />
+          {mobile && <span>Accionar</span>}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onDuplicate}
+        title="Duplicar (Ctrl+D)"
+        className={`${iconActionCls} ${mobile ? 'min-h-[40px] px-3 gap-1.5 text-[12px] font-medium flex items-center' : ''} touch-manipulation`}
+      >
+        <Copy className="w-3.5 h-3.5" />
+        {mobile && <span>Duplicar</span>}
+      </button>
+      <button
+        type="button"
+        onClick={() => onRotate(selectedNode.id)}
+        title="Rotar 90° (R)"
+        className={`${iconActionCls} ${mobile ? 'min-h-[40px] px-3 gap-1.5 text-[12px] font-medium flex items-center' : ''} touch-manipulation`}
+      >
+        <RotateCw className="w-3.5 h-3.5" />
+        {mobile && <span>Rotar</span>}
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelete(selectedNode.id)}
+        aria-label="Eliminar componente"
+        title="Eliminar (Supr)"
+        className={`${mobile ? 'min-h-[40px] px-3 gap-1.5 text-[12px] font-medium flex items-center ml-auto' : 'p-1.5'} rounded-full transition-colors touch-manipulation ${
+          isDark ? 'bg-[#FF453A]/15 text-[#FF453A] hover:bg-[#FF453A] hover:text-white' : 'bg-[#DC2626]/10 text-[#DC2626] hover:bg-[#DC2626] hover:text-white'
+        }`}
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+        {mobile && <span>Eliminar</span>}
+      </button>
+      {!mobile && onClose && (
+        <button type="button" onClick={onClose} aria-label="Cerrar inspector" title="Cerrar inspector" className={`${iconActionCls} touch-manipulation`}>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
+
+  const inspectorBody = (
+    <>
 
       {/* Identificación IEC */}
       <div className="space-y-2">
         <label className="block space-y-1">
-          <span className={labelCls}>Identificador (Tag IEC)</span>
+          <span className={labelCls}>Tag</span>
           <div className="flex gap-1.5">
             <input
               type="text"
@@ -215,7 +220,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </label>
         <label className="block space-y-1">
           <span className={`${labelCls} flex items-center gap-1`}>
-            <Link2 className="w-3 h-3 opacity-70" /> Vincular a Tag Padre
+            <Link2 className="w-3 h-3 opacity-70" /> Vínculo
           </span>
           <div className="flex gap-1.5">
             <select
@@ -244,7 +249,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       {/* Parámetros Técnicos y Eléctricos */}
       <div className={sectionCls}>
         <div className={`text-[10px] font-semibold uppercase tracking-[0.06em] pb-1.5 border-b ${isDark ? 'text-[#A1A1A6] border-white/[0.06]' : 'text-[#6E6E73] border-black/[0.06]'}`}>
-          Parámetros Técnicos y Eléctricos
+          Parámetros
         </div>
 
         {isSensor && (
@@ -341,7 +346,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </label>
               <label className="block space-y-1">
                 <span className={labelCls}>Calibre In (A)</span>
-                <input type="number" step="1" value={Number(selectedNode.state['irAmps'] ?? 16)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} />
+                <input type="number" inputMode="decimal" step="1" value={Number(selectedNode.state['irAmps'] ?? 16)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} />
               </label>
             </div>
             {cat === 'motor_breaker_qm' && (Number(selectedNode.state['thermalLoadPct'] || 0) > 0 || Boolean(selectedNode.state['tripped'])) && (
@@ -367,7 +372,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           <div className="space-y-2">
             <label className="block space-y-1">
               <span className={labelCls}>Dial Regulación Térmica Ir (A)</span>
-              <input type="number" step="0.5" value={Number(selectedNode.state['irAmps'] ?? 9.0)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
+              <input type="number" inputMode="decimal" step="0.5" value={Number(selectedNode.state['irAmps'] ?? 9.0)} onChange={(e) => setStateField('irAmps', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
             </label>
             <div className={`text-[10.5px] font-mono tabular-nums ${isDark ? 'text-[#A1A1A6]' : 'text-[#6E6E73]'}`}>
               Acumulador I²t: <span className="font-semibold text-[#D97706]">{Number(selectedNode.state['thermalAccumulatorJ'] || 0).toFixed(1)} / {Number(selectedNode.state['tripThresholdJ'] || 8)} J</span>
@@ -382,10 +387,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {isMotor && (
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1"><span className={labelCls}>Potencia (kW)</span><input type="number" step="0.5" value={Number(selectedNode.state['powerKw'] ?? 4.0)} onChange={(e) => setStateField('powerKw', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
+              <label className="block space-y-1"><span className={labelCls}>Potencia (kW)</span><input type="number" inputMode="decimal" step="0.5" value={Number(selectedNode.state['powerKw'] ?? 4.0)} onChange={(e) => setStateField('powerKw', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
               <label className="block space-y-1"><span className={labelCls}>Tensión (V)</span><select value={Number(selectedNode.state['voltageV'] ?? 380)} onChange={(e) => setStateField('voltageV', Number(e.target.value))} className={`${fieldCls} font-mono`}>{[220, 380, 440].map((v) => <option key={v} value={v}>{v}V</option>)}</select></label>
-              <label className="block space-y-1"><span className={labelCls}>Corriente In (A)</span><input type="number" step="0.5" value={Number(selectedNode.ratedCurrentA ?? selectedNode.state['nominalCurrentA'] ?? 9.0)} onChange={(e) => onUpdate(selectedNode.id, { ratedCurrentA: Number(e.target.value), state: { ...selectedNode.state, nominalCurrentA: Number(e.target.value) } })} className={`${fieldCls} font-mono tabular-nums`} /></label>
-              <label className="block space-y-1"><span className={labelCls}>Velocidad (RPM)</span><input type="number" step="25" value={Number(selectedNode.state['nominalRpm'] ?? 1475)} onChange={(e) => setStateField('nominalRpm', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
+              <label className="block space-y-1"><span className={labelCls}>Corriente In (A)</span><input type="number" inputMode="decimal" step="0.5" value={Number(selectedNode.ratedCurrentA ?? selectedNode.state['nominalCurrentA'] ?? 9.0)} onChange={(e) => onUpdate(selectedNode.id, { ratedCurrentA: Number(e.target.value), state: { ...selectedNode.state, nominalCurrentA: Number(e.target.value) } })} className={`${fieldCls} font-mono tabular-nums`} /></label>
+              <label className="block space-y-1"><span className={labelCls}>Velocidad (RPM)</span><input type="number" inputMode="numeric" step="25" value={Number(selectedNode.state['nominalRpm'] ?? 1475)} onChange={(e) => setStateField('nominalRpm', Number(e.target.value))} className={`${fieldCls} font-mono tabular-nums`} /></label>
             </div>
             <button
               onClick={() => setStateField('mechanicalOverload', !selectedNode.state['mechanicalOverload'])}
@@ -437,7 +442,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
             <label className="block space-y-1">
               <span className={labelCls}>Tiempo de Retardo KT (s)</span>
-              <input type="number" min="0.5" max="120" step="0.5" value={delaySec} onChange={(e) => setStateField('delaySec', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
+              <input type="number" inputMode="decimal" min="0.5" max="120" step="0.5" value={delaySec} onChange={(e) => setStateField('delaySec', Number(e.target.value))} className={`${fieldCls} font-mono font-semibold tabular-nums`} />
             </label>
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-mono tabular-nums">
@@ -510,7 +515,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       {/* Bornes Normativos */}
       <div className={sectionCls}>
         <div className={`text-[10px] font-semibold uppercase tracking-[0.06em] pb-1.5 border-b ${isDark ? 'text-[#A1A1A6] border-white/[0.06]' : 'text-[#6E6E73] border-black/[0.06]'}`}>
-          Bornes Normativos ({pinConnections.length})
+          Bornes ({pinConnections.length})
         </div>
         <div className="space-y-1 max-h-40 overflow-y-auto">
           {pinConnections.map((p: { pinId: string; targets: string[] }) => (
@@ -528,6 +533,45 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           ))}
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Inspector flotante derecho en escritorio */}
+      <aside
+        className={`hidden md:flex md:flex-col md:absolute md:top-3 md:right-3 md:bottom-3 md:w-[276px] md:rounded-2xl md:border p-3.5 text-xs space-y-3 overflow-y-auto z-40 shrink-0 backdrop-blur-2xl ${
+          isDark
+            ? 'bg-[#141416]/95 border-white/[0.10] text-[#F5F5F7] shadow-[0_16px_42px_rgba(0,0,0,0.6)]'
+            : 'bg-white/95 border-black/[0.08] text-[#1D1D1F] shadow-[0_12px_36px_rgba(0,0,0,0.10)]'
+        }`}
+      >
+        <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isDark ? 'bg-[#0A84FF]/20 text-[#2997FF]' : 'bg-[#0066CC]/10 text-[#0066CC]'}`}>
+              <Tag className="w-3.5 h-3.5" />
+            </span>
+            <span className="font-semibold text-[13px] tracking-tight truncate">{selectedNode.tag}</span>
+          </div>
+          {quickActionBar(false)}
+        </div>
+        {inspectorBody}
+      </aside>
+
+      {/* Hoja deslizable inferior en celular */}
+      <MobileBottomSheet
+        open
+        onClose={() => onClose?.()}
+        title={selectedNode.tag}
+        subtitle={sym?.name}
+        isDark={isDark}
+        desktopHiddenClass="md:hidden"
+      >
+        <div className="p-4 text-xs space-y-3.5">
+          {quickActionBar(true)}
+          {inspectorBody}
+        </div>
+      </MobileBottomSheet>
+    </>
   );
 };

@@ -10,6 +10,7 @@ import { BUILTIN_MACROS, loadCustomMacros, deleteCustomMacro, type MacroBlock } 
 import { IecPowerSvg } from './IecPowerSvg';
 import { IecControlSvg } from './IecControlSvg';
 import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
+import { MobileBottomSheet } from './MobileBottomSheet';
 
 export interface CadeToolbarProps {
   simRunning: boolean; onPlay: () => void; onStop: () => void; onPause: () => void;
@@ -191,7 +192,7 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
             onDoubleClick={() => onQuickInsertSymbol(sym)}
             title={`Clic o Arrastrar para ubicar en hoja (Tecla R rota): ${sym.name}`}
             className={`group cursor-pointer flex flex-col items-center justify-between px-2 py-1.5 rounded-xl border transition-all touch-manipulation ${
-              isMobileSheet ? 'h-[74px]' : 'shrink-0 min-w-[96px] h-[72px]'
+              isMobileSheet ? 'min-h-[78px]' : 'shrink-0 min-w-[96px] h-[72px]'
             } ${
               isPending
                 ? isDark
@@ -532,43 +533,48 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
         </div>
       )}
 
-      {/* Cajón Deslizable de Símbolos para Celular */}
-      {mobilePaletteOpen && (
-        <div
-          className={`md:hidden fixed inset-x-0 bottom-[52px] z-40 border-t rounded-t-2xl shadow-2xl flex flex-col backdrop-blur-xl ${
-            isDark
-              ? 'bg-[#141416]/95 border-white/[0.12] text-[#F5F5F7]'
-              : 'bg-white/95 border-black/[0.08] text-[#1D1D1F]'
-          }`}
-        >
-          <div className={`flex items-center justify-between px-3 py-2.5 border-b rounded-t-2xl gap-2 ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+      {/* Hoja deslizable inferior de símbolos para celular */}
+      <MobileBottomSheet
+        open={mobilePaletteOpen}
+        onClose={() => onToggleMobilePalette?.(false)}
+        title="Símbolos"
+        isDark={isDark}
+        desktopHiddenClass="md:hidden"
+      >
+        <div className="flex flex-col">
+          <div className={`px-3.5 py-2.5 border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
             <div
-              className={`flex items-center gap-1.5 flex-1 border rounded-full px-3 py-1.5 ${
+              className={`flex items-center gap-2 border rounded-xl px-3 min-h-[40px] ${
                 isDark ? 'bg-[#1C1C1E] border-white/[0.10]' : 'bg-[#F5F5F7] border-black/[0.06]'
               }`}
             >
-              <Search className="w-3.5 h-3.5 opacity-50 shrink-0" />
+              <Search className="w-4 h-4 opacity-50 shrink-0" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar contactor, sensor, KT..."
-                className="w-full text-xs outline-none bg-transparent"
+                className="w-full text-[13px] outline-none bg-transparent"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Limpiar búsqueda"
+                  className="p-1 opacity-60 hover:opacity-100 touch-manipulation"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-            <button
-              onClick={() => onToggleMobilePalette?.(false)}
-              className={`p-1.5 rounded-full ${isDark ? 'bg-white/[0.08] text-white' : 'bg-black/[0.06] text-[#1D1D1F]'}`}
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
-          <div className={`flex items-center gap-1 px-2.5 py-2 overflow-x-auto border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
+          <div className={`flex items-center gap-1.5 px-3 py-2 overflow-x-auto border-b ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`}>
             {visibleGroups.map((grp) => (
               <button
                 key={grp.id}
+                type="button"
                 onClick={() => { setActiveGroupId(grp.id); setQuery(''); }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap touch-manipulation ${
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap touch-manipulation transition-colors ${
                   activeGroupId === grp.id && !query
                     ? activePill
                     : isDark
@@ -582,7 +588,7 @@ export const CadeToolbar: React.FC<CadeToolbarProps> = ({
           </div>
           {renderPaletteCards(true)}
         </div>
-      )}
+      </MobileBottomSheet>
     </div>
   );
 };

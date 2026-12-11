@@ -1,5 +1,5 @@
-const CACHE_NAME = 'electrocad-offline-v2';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'artemis-studio-offline-v2';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/pwa-192x192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

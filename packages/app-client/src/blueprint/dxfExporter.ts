@@ -77,7 +77,7 @@ export function generateSchematicDxf(
 
   // Rótulo A3 esquemático
   ents.push(dxfRect('MARCO_IRAM', -20, 740, 1180, 780));
-  ents.push(dxfText('TEXTOS', 0, 720, 10, `${title} — IEC 60617 / IRAM 2010`));
+  ents.push(dxfText('TEXTOS', 0, 720, 10, `${title} — IEC 60617 / IRAM 2010 — ARTEMIS STUDIO`));
 
   // Conductores y empalmes
   routes.forEach((route, idx) => {
@@ -148,7 +148,7 @@ export function generatePanelDxf(
       toMmX(geo.plate.x),
       toMmY(8),
       14,
-      `TABLERO ${layout.cabinetWidthMm}x${layout.cabinetHeightMm}x${layout.cabinetDepthMm}mm — MARCA ${prof.name.toUpperCase()} (mm REALES 1:1)`
+      `TABLERO ${layout.cabinetWidthMm}x${layout.cabinetHeightMm}x${layout.cabinetDepthMm}mm — MARCA ${prof.name.toUpperCase()} (mm REALES 1:1) — ARTEMIS STUDIO`
     )
   );
 

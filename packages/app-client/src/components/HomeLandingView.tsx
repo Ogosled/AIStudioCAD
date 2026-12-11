@@ -2,6 +2,8 @@ import React, { useRef } from 'react';
 import { Sun, Moon, ChevronRight, FolderOpen } from 'lucide-react';
 import { useCadStore } from '../store/useCadStore';
 import { showToast } from '../utils/toastBus';
+import { ArtemisLogo } from './ArtemisLogo';
+import { OfflineInstallBanner } from './OfflineInstallBanner';
 import automationLightImg from '../assets/home/automation-light.jpg';
 import lightingLightImg from '../assets/home/lighting-light.jpg';
 import sizingLightImg from '../assets/home/sizing-light.jpg';
@@ -65,9 +67,12 @@ export const HomeLandingView: React.FC = () => {
         >
           <div className="max-w-[1160px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-6">
             <span
-              className={`text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap shrink-0 ${titleCls}`}
+              className={`inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap shrink-0 ${titleCls}`}
             >
-              ElectroCAD Studio
+              <ArtemisLogo size={20} variant="inline" isDark={isDark} className="shrink-0" />
+              <span>
+                Artemis <span className="font-normal opacity-70">Studio</span>
+              </span>
             </span>
 
             <nav
@@ -83,7 +88,7 @@ export const HomeLandingView: React.FC = () => {
                     : 'text-[#1D1D1F]/70 hover:text-[#1D1D1F]'
                 }`}
               >
-                Automatización
+                Automatismo
               </button>
               <button
                 type="button"
@@ -105,7 +110,7 @@ export const HomeLandingView: React.FC = () => {
                     : 'text-[#1D1D1F]/70 hover:text-[#1D1D1F]'
                 }`}
               >
-                Cálculo AEA
+                Cálculo Eléctrico
               </button>
             </nav>
 
@@ -187,17 +192,17 @@ export const HomeLandingView: React.FC = () => {
             className="grid grid-cols-1 md:grid-cols-12 md:grid-rows-2 gap-4 sm:gap-5 animate-fade-up"
             style={{ animationDelay: '70ms' }}
           >
-            {/* Tarjeta Principal Izquierda: Automatización y Tableros */}
+            {/* Tarjeta Principal Izquierda: Automatismo */}
             <button
               type="button"
               onClick={openAutomation}
-              aria-label="Abrir Automatización y Tableros"
+              aria-label="Abrir Automatismo"
               className={`group relative md:col-span-6 md:row-span-2 flex flex-col justify-between text-left rounded-[24px] sm:rounded-[28px] p-6 sm:p-8 min-h-[340px] sm:min-h-[410px] md:min-h-[468px] overflow-hidden transition-all duration-300 ${surfaceCls} ${focusRingCls}`}
             >
               <h2
                 className={`relative z-10 text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.15] ${titleCls}`}
               >
-                Automatización y Tableros
+                Automatismo
               </h2>
 
               <div className="relative flex-1 flex items-center justify-center my-3 sm:my-4 pointer-events-none">
@@ -223,11 +228,11 @@ export const HomeLandingView: React.FC = () => {
               </span>
             </button>
 
-            {/* Tarjeta Derecha Superior: Luminotecnia 3D */}
+            {/* Tarjeta Derecha Superior: Luminotecnia */}
             <button
               type="button"
               onClick={openLighting}
-              aria-label="Abrir Luminotecnia 3D"
+              aria-label="Abrir Luminotecnia"
               className={`group relative md:col-span-6 md:row-span-1 flex flex-col justify-between text-left rounded-[24px] sm:rounded-[28px] p-6 sm:p-8 min-h-[196px] sm:min-h-[224px] overflow-hidden transition-all duration-300 ${surfaceCls} ${focusRingCls}`}
             >
               <div
@@ -240,7 +245,7 @@ export const HomeLandingView: React.FC = () => {
               >
                 <img
                   src={isDark ? lightingDarkImg : lightingLightImg}
-                  alt="Escena arquitectónica minimalista de luminotecnia 3D"
+                  alt="Escena arquitectónica minimalista de luminotecnia"
                   referrerPolicy="no-referrer"
                   className="w-[185%] max-w-none h-full object-cover object-right -ml-[85%] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 />
@@ -249,7 +254,7 @@ export const HomeLandingView: React.FC = () => {
               <h2
                 className={`relative z-10 text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.15] max-w-[54%] ${titleCls}`}
               >
-                Luminotecnia 3D
+                Luminotecnia
               </h2>
 
               <span
@@ -260,11 +265,11 @@ export const HomeLandingView: React.FC = () => {
               </span>
             </button>
 
-            {/* Tarjeta Derecha Inferior: Cálculo Eléctrico AEA */}
+            {/* Tarjeta Derecha Inferior: Cálculo Eléctrico */}
             <button
               type="button"
               onClick={openSizing}
-              aria-label="Abrir Calculadora AEA"
+              aria-label="Abrir Cálculo Eléctrico"
               className={`group relative md:col-span-6 md:row-span-1 flex flex-col justify-between text-left rounded-[24px] sm:rounded-[28px] p-6 sm:p-8 min-h-[196px] sm:min-h-[224px] overflow-hidden transition-all duration-300 ${surfaceCls} ${focusRingCls}`}
             >
               <div
@@ -277,7 +282,7 @@ export const HomeLandingView: React.FC = () => {
               >
                 <img
                   src={isDark ? sizingDarkImg : sizingLightImg}
-                  alt="Conductores de cobre trenzados para cálculo eléctrico AEA"
+                  alt="Conductores de cobre trenzados para cálculo eléctrico"
                   referrerPolicy="no-referrer"
                   className={`w-full h-full object-cover object-right-bottom transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
                     isDark ? '' : 'mix-blend-multiply'
@@ -288,7 +293,7 @@ export const HomeLandingView: React.FC = () => {
               <h2
                 className={`relative z-10 text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.15] max-w-[58%] ${titleCls}`}
               >
-                Cálculo Eléctrico AEA
+                Cálculo Eléctrico
               </h2>
 
               <span
@@ -326,6 +331,9 @@ export const HomeLandingView: React.FC = () => {
               ))}
             </div>
           )}
+
+          {/* Recordatorio discreto para instalar la app y usarla sin conexión */}
+          <OfflineInstallBanner isDark={isDark} />
         </section>
       </div>
     </div>

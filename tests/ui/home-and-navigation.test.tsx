@@ -17,28 +17,28 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
 
     expect(screen.getByRole('heading', { name: 'Ingeniería eléctrica. Sin fricción.', level: 1 })).toBeTruthy();
     expect(screen.queryByText(/Normativa IEC, IRAM y AEA 90364 en un solo entorno/i)).toBeNull();
-    expect(screen.getByText('Automatización y Tableros')).toBeTruthy();
-    expect(screen.getByText('Luminotecnia 3D')).toBeTruthy();
-    expect(screen.getByText('Cálculo Eléctrico AEA')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Automatismo', level: 2 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Luminotecnia', level: 2 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cálculo Eléctrico', level: 2 })).toBeTruthy();
 
     // Alternar tema desde la pantalla de Inicio
     const themeBtn = screen.getByRole('button', { name: /Cambiar a tema claro/i });
     await user.click(themeBtn);
     expect(screen.getByRole('button', { name: /Cambiar a tema oscuro/i })).toBeTruthy();
 
-    // Abrir Luminotecnia 3D (lazy) -> inicia limpio con el asistente
+    // Abrir Luminotecnia (lazy) -> inicia limpio con el asistente
     await user.click(screen.getByRole('button', { name: /Abrir Luminotecnia/i }));
     expect(await screen.findByText('Nuevo Espacio de Iluminación')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Crear Espacio/i })).toBeTruthy();
 
-    // Volver a Inicio -> Abrir Calculadora AEA (lazy)
-    await user.click(screen.getByTitle('Volver a la página de Inicio'));
-    await user.click(screen.getByRole('button', { name: /Abrir Calculadora/i }));
+    // Volver a Inicio -> Abrir Cálculo Eléctrico (lazy)
+    await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
+    await user.click(screen.getByRole('button', { name: /Abrir Cálculo Eléctrico/i }));
     expect(await screen.findByText(/Uso Circuito:/i)).toBeTruthy();
 
-    // Volver a Inicio -> Abrir Automatización (lazy) -> confirmar ausencia de "Red OK"
-    await user.click(screen.getByTitle('Volver a la página de Inicio'));
-    await user.click(screen.getByRole('button', { name: /Abrir Automatización/i }));
+    // Volver a Inicio -> Abrir Automatismo (lazy) -> confirmar ausencia de "Red OK"
+    await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
+    await user.click(screen.getByRole('button', { name: /Abrir Automatismo/i }));
     expect(await screen.findByTitle('Mostrar/ocultar paleta de símbolos')).toBeTruthy();
     expect(screen.queryByText('Red OK')).toBeNull();
   });
@@ -47,17 +47,34 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Navegación directa desde barra superior hacia Cálculo AEA
-    await user.click(screen.getByRole('button', { name: /^Cálculo AEA$/i }));
+    // Navegación directa desde barra superior hacia Cálculo Eléctrico
+    await user.click(screen.getByRole('button', { name: /^Cálculo Eléctrico$/i }));
     expect(await screen.findByText(/Uso Circuito:/i)).toBeTruthy();
 
     // Volver a Inicio y probar carga de archivo corrupto
-    await user.click(screen.getByTitle('Volver a la página de Inicio'));
+    await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
     expect(screen.getByRole('button', { name: /Abrir proyecto/i })).toBeTruthy();
     const fileInput = screen.getByLabelText('Seleccionar archivo de proyecto') as HTMLInputElement;
     const badFile = new File(['{corrupto'], 'roto.cadproj', { type: 'application/json' });
     await user.upload(fileInput, badFile);
     expect(await screen.findByText(/Archivo \.cadproj inválido/i)).toBeTruthy();
+  });
+
+  it('Muestra el cartel de instalación sin conexión, abre la guía y permite ocultarlo', async () => {
+    window.localStorage.removeItem('artemis:install-banner-dismissed-v1');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByText(/Instalala como programa para usarla sin conexión/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Cómo instalar/i }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText(/Instalar Artemis Studio/i)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Entendido/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Ocultar aviso de instalación/i }));
+    expect(screen.queryByText(/Instalala como programa para usarla sin conexión/i)).toBeNull();
   });
 
   it('ModuleErrorBoundary captura errores de módulo y permite Volver a Inicio', async () => {

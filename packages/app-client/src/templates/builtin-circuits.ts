@@ -15,7 +15,7 @@ export const BUILTIN_CIRCUITS: CircuitTemplate[] = [
     title: '0) Lienzo Nuevo en Blanco (Crear desde Cero)',
     subtitle: 'Hoja técnica IEC 60617 vacía lista para insertar símbolos con Drag & Drop, Bus 3F y Cableado libre',
     netlist: {
-      name: 'Nuevo Proyecto CAD Industrial',
+      name: 'Nuevo Proyecto Artemis',
       description: 'Lienzo en blanco para diseño libre de esquemas de fuerza y comando',
       nodes: [],
       wires: [],

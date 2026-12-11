@@ -6,6 +6,7 @@ import { TopBar } from './components/TopBar';
 import { HomeLandingView } from './components/HomeLandingView';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import { ToastHost } from './components/ToastHost';
+import { OfflineIndicator } from './components/OfflineInstallBanner';
 
 const SchematicView = lazy(() =>
   import('./components/SchematicView').then((m) => ({ default: m.SchematicView }))
@@ -88,10 +89,10 @@ const WorkspaceContent: React.FC = () => {
         </ModuleErrorBoundary>
       </main>
 
-      {/* Navegación Inferior Táctil para iPhone / Android (< md) en Automatización */}
+      {/* Navegación Inferior Táctil para iPhone / Android (< md) en Automatismo */}
       {activeModule === 'automation' && (
         <nav
-          aria-label="Navegación Móvil Automatización"
+          aria-label="Navegación Móvil Automatismo"
           className={`md:hidden grid grid-cols-4 border-t backdrop-blur-xl shrink-0 z-30 pb-[env(safe-area-inset-bottom)] ${
             isDark
               ? 'bg-[#141416]/90 border-white/[0.08] text-white/60'
@@ -120,7 +121,7 @@ const WorkspaceContent: React.FC = () => {
         </nav>
       )}
 
-      {/* Navegación Inferior Táctil para iPhone / Android (< md) en Luminotecnia 3D */}
+      {/* Navegación Inferior Táctil para iPhone / Android (< md) en Luminotecnia */}
       {activeModule === 'lighting' && (
         <nav
           aria-label="Navegación Móvil Luminotecnia"
@@ -133,7 +134,7 @@ const WorkspaceContent: React.FC = () => {
           {(
             [
               { id: 'studio3d', label: 'Escena 3D', active: lightingTab === 'studio3d', icon: <Lightbulb className="w-4 h-4" /> },
-              { id: 'calc_aea', label: 'Cálculo AEA', active: lightingTab === 'calc_aea', icon: <Calculator className="w-4 h-4" /> },
+              { id: 'calc_aea', label: 'Cálculo', active: lightingTab === 'calc_aea', icon: <Calculator className="w-4 h-4" /> },
               { id: 'panel', label: 'Tablero', active: lightingTab === 'panel', icon: <LayoutGrid className="w-4 h-4" /> },
               { id: 'report_plan', label: 'Memoria', active: lightingTab === 'report_plan', icon: <FileText className="w-4 h-4" /> },
             ] as const
@@ -156,6 +157,7 @@ const WorkspaceContent: React.FC = () => {
         <IramBlueprintModal />
       </Suspense>
       <ToastHost />
+      <OfflineIndicator isDark={isDark} />
     </div>
   );
 };

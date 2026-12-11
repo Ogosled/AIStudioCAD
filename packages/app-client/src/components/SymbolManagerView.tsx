@@ -59,7 +59,7 @@ export const SymbolManagerView: React.FC = () => {
         {/* Editor Visual de Pines en Grilla Magnética de 10px */}
         <div className={`p-4 rounded-lg border space-y-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-300'}`}>
           <div className="font-bold text-sm text-amber-400 flex items-center gap-1.5">
-            <Crosshair className="w-4 h-4" /> Editor de Símbolos IEC 60617 (Snap-to-Grid 10px)
+            <Crosshair className="w-4 h-4" /> Editor de Símbolos IEC
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -85,10 +85,6 @@ export const SymbolManagerView: React.FC = () => {
               <span className="text-slate-400">Próximo Borne:</span>
               <input value={nextPinLabel} onChange={(e) => setNextPinLabel(e.target.value)} className="mt-1 w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-amber-300 font-mono" />
             </label>
-          </div>
-
-          <div className="text-[11px] text-slate-400">
-            Haz clic en la grilla para clavar el borne <strong className="text-amber-300">{nextPinLabel}</strong> en coordenadas múltiplo exacto de 10px:
           </div>
 
           <div className="relative w-full h-56 rounded bg-slate-950 border-2 border-sky-500/50 p-4 sm:p-5">
@@ -117,7 +113,7 @@ export const SymbolManagerView: React.FC = () => {
 
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1 text-emerald-400 font-mono">
-              <CheckCircle className="w-4 h-4" /> PinSchema 10px OK ({pins.length} bornes)
+              <CheckCircle className="w-4 h-4" /> {pins.length} bornes
             </span>
             <button
               onClick={handleInsertCustomSymbol}
@@ -165,7 +161,7 @@ export const SymbolManagerView: React.FC = () => {
         {/* Catálogo Comercial Offline Pre-Cargado (47+ Aparatos Reales) */}
         <div className={`p-4 rounded-lg border space-y-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-300'}`}>
           <div className="font-bold text-sm text-sky-400 flex items-center gap-1.5">
-            <PackageSearch className="w-4 h-4" /> Catálogo Comercial Local-First ({catalogDevices.length} Aparatos + {ALL_IEC_SYMBOLS.length} Símbolos IEC)
+            <PackageSearch className="w-4 h-4" /> Catálogo ({catalogDevices.length} equipos · {ALL_IEC_SYMBOLS.length} símbolos)
           </div>
           <div className="max-h-80 overflow-y-auto space-y-1.5">
             {catalogDevices.map((dev) => (

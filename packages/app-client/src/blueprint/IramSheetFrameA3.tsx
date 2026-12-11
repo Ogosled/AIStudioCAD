@@ -1,5 +1,6 @@
 import React from 'react';
 import type { IramMaterialRow, IramSheetMetadata } from './iramBlueprintData';
+import { ArtemisIramSeal } from '../components/ArtemisLogo';
 
 export interface IramDimensionProps {
   x1: number;
@@ -367,9 +368,10 @@ export const IramSheetFrameA3: React.FC<SheetFrameProps> = ({
         <text x={RIGHT_X + 57.5} y={TITLE_Y + 154} textAnchor="middle" fontSize={7.2} fontWeight="bold" fill="#475569">FORMATO</text>
         <text x={RIGHT_X + 57.5} y={TITLE_Y + 176} textAnchor="middle" fontSize={12} fontWeight="bold" fill="#0f172a">IRAM A3</text>
 
-        <text x={RIGHT_X + 126} y={TITLE_Y + 154} fontSize={7.2} fontWeight="bold" fill="#475569">DOCUMENTO GENERADO POR:</text>
-        <text x={RIGHT_X + 126} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">CAD ELÉCTRICO INDUSTRIAL — SUITE NORMATIVA</text>
-        <text x={RIGHT_X + 126} y={TITLE_Y + 186} fontSize={7} fill="#64748b">Unidades longitudinales en milímetros (mm) · Símbolos IEC 60617</text>
+        <ArtemisIramSeal x={RIGHT_X + 124} y={TITLE_Y + 148} size={30} color="#0f172a" />
+        <text x={RIGHT_X + 162} y={TITLE_Y + 154} fontSize={7.2} fontWeight="bold" fill="#475569">DOCUMENTO GENERADO POR:</text>
+        <text x={RIGHT_X + 162} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">ARTEMIS STUDIO — INGENIERÍA ELÉCTRICA</text>
+        <text x={RIGHT_X + 162} y={TITLE_Y + 186} fontSize={7} fill="#64748b">Unidades longitudinales en milímetros (mm) · Símbolos IEC 60617</text>
 
         <text x={1537} y={TITLE_Y + 154} textAnchor="middle" fontSize={7.2} fontWeight="bold" fill="#475569">LÁMINA / HOJA</text>
         <text x={1537} y={TITLE_Y + 178} textAnchor="middle" fontSize={13.5} fontWeight="bold" fill="#b91c1c">{meta.sheetLabel}</text>

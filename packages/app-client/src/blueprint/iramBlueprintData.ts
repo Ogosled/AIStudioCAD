@@ -54,7 +54,7 @@ export function createDefaultIramMetadata(projectName: string, sheetLabel = '1 /
     clientName: 'PLANTA INDUSTRIAL / COMITENTE',
     drawingNumber: 'IE-400V-001',
     sheetLabel,
-    drawnBy: 'Ing. CAD',
+    drawnBy: 'Artemis Studio',
     reviewedBy: 'A. Técnica',
     approvedBy: 'J. Obra',
     date: d,

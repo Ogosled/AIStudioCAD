@@ -24,6 +24,12 @@ import {
   Tag,
   Spline,
   Workflow,
+  Hand,
+  MousePointerClick,
+  Play,
+  Square,
+  Undo2,
+  Maximize2,
 } from 'lucide-react';
 import { useDismissiblePopover } from '../hooks/useDismissiblePopover';
 import { runSchematicErc, type ErcIssue } from '../schematic/schematicErc';
@@ -89,6 +95,7 @@ export const SchematicView: React.FC = () => {
   const isDark = theme === 'dark';
   const [paperWhite, setPaperWhite] = useState<boolean>(true);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState<boolean>(false);
+  const [mobileTouchMode, setMobileTouchMode] = useState<'pan' | 'edit'>('edit');
   const [ercOpen, setErcOpen] = useState<boolean>(false);
   const ercRef = useRef<HTMLDivElement>(null);
   useDismissiblePopover('schematic-erc', ercOpen, () => setErcOpen(false), ercRef);
@@ -1058,7 +1065,7 @@ export const SchematicView: React.FC = () => {
             <div
               role="status"
               aria-label="Inspección de red eléctrica activa"
-              className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border backdrop-blur-xl text-[11.5px] shadow-lg max-w-[calc(100%-24px)] ${
+              className={`absolute bottom-[74px] md:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border backdrop-blur-xl text-[11.5px] shadow-lg max-w-[calc(100%-24px)] ${
                 isDark
                   ? 'bg-[#1C1C1E]/95 border-white/[0.14] text-[#F5F5F7]'
                   : 'bg-white/95 border-black/[0.09] text-[#1D1D1F]'
@@ -1091,17 +1098,89 @@ export const SchematicView: React.FC = () => {
             </div>
           )}
 
-          {/* Botón Flotante Mobile para Insertar Símbolos */}
-          {!simRunning && !mobilePaletteOpen && (
-            <button
-              type="button"
-              onClick={() => { setSelectedNodeId(null); setMobilePaletteOpen(true); }}
-              className={`md:hidden fixed right-3 bottom-16 z-30 flex items-center gap-1.5 px-4 py-2.5 rounded-full text-white font-medium text-xs shadow-xl touch-manipulation ${
-                isDark ? 'bg-[#0A84FF] hover:bg-[#2997FF]' : 'bg-[#0066CC] hover:bg-[#0055B3]'
+          {/* Barra Táctil Inferior para Celular (zona del pulgar con objetivos ≥ 44px) */}
+          {!mobilePaletteOpen && !selectedNode && (
+            <div
+              role="toolbar"
+              aria-label="Controles táctiles de esquema"
+              className={`md:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1.5 rounded-full border backdrop-blur-2xl max-w-[calc(100%-16px)] ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 border-white/[0.14] text-[#F5F5F7] shadow-[0_12px_32px_rgba(0,0,0,0.65)]'
+                  : 'bg-white/95 border-black/[0.09] text-[#1D1D1F] shadow-[0_10px_28px_rgba(15,23,42,0.14)]'
               }`}
             >
-              <Plus className="w-4 h-4" /> Símbolos
-            </button>
+              <button
+                type="button"
+                aria-pressed={mobileTouchMode === 'pan'}
+                onClick={() => setMobileTouchMode((m) => (m === 'pan' ? 'edit' : 'pan'))}
+                className={`min-h-[44px] px-3 rounded-full text-[12px] font-medium flex items-center gap-1.5 transition-colors touch-manipulation shrink-0 ${
+                  mobileTouchMode === 'pan'
+                    ? isDark
+                      ? 'bg-[#0A84FF]/22 text-[#60A5FA] ring-1 ring-[#0A84FF]/50'
+                      : 'bg-[#0071E3]/14 text-[#0071E3] ring-1 ring-[#0071E3]/35'
+                    : isDark
+                      ? 'text-[#D1D1D6] active:bg-white/[0.10]'
+                      : 'text-[#3A3A3C] active:bg-black/[0.06]'
+                }`}
+                title={mobileTouchMode === 'pan' ? 'Modo Navegar activo: mueve el plano sin arrastrar piezas' : 'Modo Editar activo'}
+              >
+                {mobileTouchMode === 'pan' ? <Hand className="w-4 h-4" /> : <MousePointerClick className="w-4 h-4" />}
+                <span>{mobileTouchMode === 'pan' ? 'Navegar' : 'Editar'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (simRunning ? resetSimulation() : setSimRunning(true))}
+                aria-label={simRunning ? 'Detener simulación' : 'Simular circuito'}
+                className={`min-w-[44px] min-h-[44px] px-2.5 rounded-full flex items-center justify-center transition-colors touch-manipulation shrink-0 ${
+                  simRunning
+                    ? 'bg-[#DC2626] text-white'
+                    : isDark
+                      ? 'bg-[#30D158] text-[#052e16]'
+                      : 'bg-[#16A34A] text-white'
+                }`}
+              >
+                {simRunning ? <Square className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={undo}
+                aria-label="Deshacer"
+                className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors touch-manipulation shrink-0 ${
+                  isDark ? 'text-[#D1D1D6] active:bg-white/[0.10]' : 'text-[#3A3A3C] active:bg-black/[0.06]'
+                }`}
+              >
+                <Undo2 className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => rfInstanceRef.current?.fitView({ padding: 0.14, duration: 220 })}
+                aria-label="Encuadrar vista"
+                className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors touch-manipulation shrink-0 ${
+                  isDark ? 'text-[#D1D1D6] active:bg-white/[0.10]' : 'text-[#3A3A3C] active:bg-black/[0.06]'
+                }`}
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+
+              {!simRunning && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedNodeId(null);
+                    setMobileTouchMode('edit');
+                    setMobilePaletteOpen(true);
+                  }}
+                  className={`min-h-[44px] px-3.5 rounded-full text-white font-medium text-[12px] flex items-center gap-1 shadow-sm touch-manipulation shrink-0 ${
+                    isDark ? 'bg-[#0A84FF] active:bg-[#2997FF]' : 'bg-[#0071E3] active:bg-[#0055B3]'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" /> Símbolos
+                </button>
+              )}
+            </div>
           )}
 
           <ReactFlow
@@ -1110,8 +1189,8 @@ export const SchematicView: React.FC = () => {
             edges={rfEdges}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
-            nodesDraggable={!simRunning}
-            nodesConnectable={!simRunning}
+            nodesDraggable={!simRunning && mobileTouchMode === 'edit'}
+            nodesConnectable={!simRunning && mobileTouchMode === 'edit'}
             connectionMode={ConnectionMode.Loose}
             onNodesChange={handleNodesChange}
             onNodeDragStop={handleNodeDragStop}
@@ -1120,6 +1199,7 @@ export const SchematicView: React.FC = () => {
             translateExtent={[[-800, -500], [3800, 2800]]}
             onSelectionChange={({ nodes: sel }) => setMultiSelectedIds(sel.map((x) => x.id))}
             onNodeClick={(e, n) => {
+              if (mobileTouchMode === 'pan' && !simRunning) return;
               if (toolMode === 'eraser') deleteComponent(n.id);
               else {
                 setMobilePaletteOpen(false);
@@ -1170,7 +1250,7 @@ export const SchematicView: React.FC = () => {
             fitView
           >
             <Background color={paperWhite ? '#d1d5db' : '#334155'} gap={10} size={0.9} />
-            <Controls className="!bottom-3 md:!bottom-20 !left-3 md:!left-6" />
+            <Controls className="!hidden md:!flex !bottom-20 !left-6" />
 
             <ViewportPortal>
               <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }}>

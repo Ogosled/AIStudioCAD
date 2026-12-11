@@ -215,7 +215,7 @@ export function generateLightingPlanDxf(
   out += textEnt('ROTULO', frameX1 - 8.2, frameY0 + 2.0, 0.2, `COMITENTE: ${meta.clientName}`);
   out += textEnt('ROTULO', frameX1 - 8.2, frameY0 + 1.5, 0.18, `UBICACION: ${meta.location}`);
   out += textEnt('ROTULO', frameX1 - 8.2, frameY0 + 1.0, 0.18, `PROF.: ${meta.authorName} (${meta.authorLicense})`);
-  out += textEnt('ROTULO', frameX1 - 8.2, frameY0 + 0.45, 0.18, `PLANO: ${meta.drawingNumber} | REV: ${meta.revision} | CIRCUITOS: ${audits.length}`);
+  out += textEnt('ROTULO', frameX1 - 8.2, frameY0 + 0.45, 0.18, `ARTEMIS STUDIO | PLANO: ${meta.drawingNumber} | REV: ${meta.revision} | CIRCUITOS: ${audits.length}`);
 
   out += `0\nENDSEC\n0\nEOF\n`;
   return out;

@@ -29,7 +29,7 @@ export class ProjectStorageManager {
     const parsed = JSON.parse(rawJson) as Record<string, unknown>;
     return {
       formatVersion: '1.0.0',
-      projectName: String(parsed.projectName || 'Proyecto CAD'),
+      projectName: String(parsed.projectName || 'Proyecto Artemis'),
       author: String(parsed.author || 'Ingeniero proyectista'),
       updatedAt: String(parsed.updatedAt || new Date().toISOString()),
       netlist: NetlistSchema.parse(parsed.netlist),
@@ -57,7 +57,7 @@ export class ProjectStorageManager {
     return {
       formatVersion: '1.0.0',
       projectName,
-      author: 'CAD Eléctrico Local-First',
+      author: 'Artemis Studio',
       updatedAt: new Date().toISOString(),
       netlist: NetlistSchema.parse(netlist),
       panelConfig: PanelConfigSchema.parse(panelConfig || {}),

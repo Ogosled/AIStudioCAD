@@ -230,9 +230,9 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
           >
             <Lightbulb className="w-6 h-6" />
           </div>
-          <h3 className="font-semibold text-[18px] tracking-tight">Sin recintos creados aún</h3>
+          <h3 className="font-semibold text-[18px] tracking-tight">Sin recintos</h3>
           <p className={`text-[13px] leading-relaxed ${isDark ? 'text-[#98989D]' : 'text-[#6E6E73]'}`}>
-            Creá al menos un recinto en Escena 3D para dimensionar automáticamente el Tablero Seccional de Iluminación (TS-ILUM).
+            Creá un recinto en Escena 3D para generar el tablero.
           </p>
           {onGoToStudio3D && (
             <button
@@ -284,7 +284,6 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
 
   const switchRow = (
     label: string,
-    hint: string,
     checked: boolean,
     onChange: (next: boolean) => void
   ) => (
@@ -299,10 +298,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
           : 'bg-white border-black/[0.06] hover:border-black/[0.14]'
       }`}
     >
-      <div className="min-w-0">
-        <div className={`text-[12.5px] font-medium truncate ${primaryText}`}>{label}</div>
-        <div className={`text-[11px] truncate ${mutedText}`}>{hint}</div>
-      </div>
+      <span className={`text-[12.5px] font-medium truncate ${primaryText}`}>{label}</span>
       <span
         className={`relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors ${
           checked
@@ -332,24 +328,19 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
         {/* Encabezado limpio estilo Apple Studio */}
         <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className={`text-[21px] sm:text-[24px] font-semibold tracking-[-0.02em] ${primaryText}`}>
-                Tablero Seccional de Iluminación
-              </h1>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
-                  isDark
-                    ? 'bg-[#0A84FF]/15 text-[#60A5FA]'
-                    : 'bg-[#0071E3]/10 text-[#0071E3]'
-                }`}
-              >
-                {board.config.name} · {board.phases} {board.voltageV}V
-              </span>
-            </div>
-            <p className={`text-[13px] mt-0.5 ${mutedText}`}>
-              Sincronizado en tiempo real con Escena 3D y normativa AEA 90364-7-770/771
-            </p>
+          <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+            <h1 className={`text-[21px] sm:text-[24px] font-semibold tracking-[-0.02em] ${primaryText}`}>
+              Tablero de Iluminación
+            </h1>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
+                isDark
+                  ? 'bg-[#0A84FF]/15 text-[#60A5FA]'
+                  : 'bg-[#0071E3]/10 text-[#0071E3]'
+              }`}
+            >
+              {board.config.name} · {board.phases} {board.voltageV}V
+            </span>
           </div>
 
           {/* Controles superiores: Día/Noche + Test ID + Exportar */}
@@ -425,10 +416,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                     }`}
                   >
                     <FileText className="w-4 h-4 text-[#0071E3]" />
-                    <div className="min-w-0">
-                      <div>{exportingPdf ? 'Generando PDF…' : 'Plano Tablero PDF'}</div>
-                      <div className={`text-[11px] ${mutedText}`}>Frente modular 1:1</div>
-                    </div>
+                    <span>{exportingPdf ? 'Generando PDF…' : 'Plano PDF'}</span>
                   </button>
                   <button
                     type="button"
@@ -438,10 +426,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                     }`}
                   >
                     <Layers className="w-4 h-4 text-emerald-500" />
-                    <div className="min-w-0">
-                      <div>AutoCAD .DXF</div>
-                      <div className={`text-[11px] ${mutedText}`}>Frente 1:1 + Unifilar</div>
-                    </div>
+                    <span>AutoCAD .DXF</span>
                   </button>
                   <button
                     type="button"
@@ -451,10 +436,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                     }`}
                   >
                     <FileSpreadsheet className="w-4 h-4 text-amber-500" />
-                    <div className="min-w-0">
-                      <div>Lista DIN .CSV</div>
-                      <div className={`text-[11px] ${mutedText}`}>Materiales para Excel</div>
-                    </div>
+                    <span>Materiales .CSV</span>
                   </button>
                 </div>
               )}
@@ -462,21 +444,11 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
           </div>
         </header>
 
-        {/* Grid Bento Híbrido A + B: Frente Modular 1:1 (izquierda) + Unifilar / Mini-Planta / Materiales (derecha) */}
+        {/* Grid Bento: Gabinete DIN (izquierda) + Unifilar / Mini-Planta / Materiales (derecha) */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* COLUMNA IZQUIERDA: Frente Modular 1:1 + Configuración inline */}
-          <section className={`xl:col-span-7 ${cardCls} p-4 sm:p-5 space-y-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div>
-                <h2 className={`text-[16px] font-semibold tracking-tight ${primaryText}`}>
-                  Frente Modular 1:1
-                </h2>
-                <p className={`text-[12px] mt-0.5 tabular-nums ${mutedText}`}>
-                  {board.enclosureLabel} · {board.enclosureWidthMm}×{board.enclosureHeightMm} mm · Riel DIN 35 mm
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
+          {/* COLUMNA IZQUIERDA: Gabinete DIN + Configuración inline */}
+          <section className={`xl:col-span-6 ${cardCls} p-4 sm:p-5 space-y-4`}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
                 {hasCustomBreakerTrip && (
                   <button
                     type="button"
@@ -509,7 +481,6 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Configurar</span>
                 </button>
-              </div>
             </div>
 
             {/* Panel de configuración desplegable estilo Apple */}
@@ -576,25 +547,21 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {switchRow(
                     'Relé Crepuscular RC1',
-                    'Apaga zonas ventana en modo Día',
                     config.includeTwilightRelay,
                     (v) => setConfig((p) => ({ ...p, includeTwilightRelay: v }))
                   )}
                   {switchRow(
                     'Descargador DPS Tipo 2',
-                    'Protección contra sobretensiones',
                     config.includeSpd,
                     (v) => setConfig((p) => ({ ...p, includeSpd: v }))
                   )}
                   {switchRow(
                     'Contactor Silencioso KM1',
-                    'Conmutación sin zumbido para LEDs',
                     config.includeSilentContactor,
                     (v) => setConfig((p) => ({ ...p, includeSilentContactor: v }))
                   )}
                   {switchRow(
                     'Emergencia Independiente EM',
-                    'Aguas arriba del diferencial ID1',
                     config.separateEmergency,
                     (v) => setConfig((p) => ({ ...p, separateEmergency: v }))
                   )}
@@ -715,7 +682,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
           </section>
 
           {/* COLUMNA DERECHA: Switcher Apple [ Unifilar | Mini-Planta | Materiales ] */}
-          <section className={`xl:col-span-5 ${cardCls} p-4 sm:p-5 space-y-4`}>
+          <section className={`xl:col-span-6 ${cardCls} p-4 sm:p-5 space-y-4`}>
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div
                 className={`${segmentedTrackCls} w-full sm:w-auto grid grid-cols-3`}
@@ -766,21 +733,13 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
 
             {/* TAB 1: Esquema Unifilar Sincronizado */}
             {rightTab === 'unifilar' && (
-              <div className="space-y-3">
-                <div className={`rounded-2xl border p-2.5 overflow-x-auto ${subtleSurfaceCls}`}>
-                  <LightingPanelUnifilarSvg
-                    board={board}
-                    isDark={isDark}
-                    onToggleModule={handleToggleModule}
-                    onTestRcd={handleTestRcd}
-                  />
-                </div>
-                <div className={`flex flex-wrap items-center justify-between gap-2 text-[12px] px-1 ${mutedText}`}>
-                  <span className="tabular-nums">
-                    Acometida: <strong className={primaryText}>{board.feederCableLabel}</strong> · Q0 C{board.mainInA}
-                  </span>
-                  <span>Clic en Q0, ID1 o circuitos para simular corte</span>
-                </div>
+              <div className={`rounded-2xl border p-2.5 overflow-x-auto ${subtleSurfaceCls}`}>
+                <LightingPanelUnifilarSvg
+                  board={board}
+                  isDark={isDark}
+                  onToggleModule={handleToggleModule}
+                  onTestRcd={handleTestRcd}
+                />
               </div>
             )}
 
@@ -800,7 +759,7 @@ export const LightingPanelView: React.FC<LightingPanelViewProps> = ({
                 {/* Chips interactivos de circuitos en tiempo real */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[11.5px]">
-                    <span className={`font-medium ${mutedText}`}>Circuitos del tablero (clic para operar)</span>
+                    <span className={`font-medium ${mutedText}`}>Circuitos</span>
                     <span className={`tabular-nums font-medium ${primaryText}`}>
                       {fmtEs(board.activeAmps, 2)} A · {board.activeWatts} W
                     </span>

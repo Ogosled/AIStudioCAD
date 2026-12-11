@@ -32,17 +32,17 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 }
 
-test.describe('CAD Eléctrico Industrial — E2E Escritorio y Móvil', () => {
+test.describe('Artemis Studio — E2E Escritorio y Móvil', () => {
   test('Inicio minimalista y Calculadora Eléctrica AEA 90364 sin desborde', async ({ page }) => {
     const errors = await attachErrorCollectors(page);
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Automatización y Tableros', level: 2, exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Luminotecnia 3D', level: 2, exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Cálculo Eléctrico AEA', level: 2, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Automatismo', level: 2, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Luminotecnia', level: 2, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cálculo Eléctrico', level: 2, exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    await page.getByRole('button', { name: /Abrir Calculadora/i }).click();
+    await page.getByRole('button', { name: /Abrir Cálculo Eléctrico/i }).click();
     await expect(page.getByText(/Sección Sugerida/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Más acciones de proyecto/i })).toBeVisible();
     await page.getByRole('button', { name: /Agregar a Planilla/i }).click();
@@ -84,7 +84,7 @@ test.describe('CAD Eléctrico Industrial — E2E Escritorio y Móvil', () => {
     await expectNoHorizontalOverflow(page);
 
     // Verificar persistencia del proyecto al volver a Inicio y reabrir Luminotecnia
-    await page.getByTitle('Volver a la página de Inicio').click();
+    await page.getByRole('button', { name: /Volver a Inicio/i }).click();
     await page.getByRole('button', { name: /Abrir Luminotecnia/i }).click();
     await expect(page.getByRole('button', { name: /Optimizar Colocación/i })).toBeVisible();
     await expect(page.getByText('Nuevo Espacio de Iluminación')).toHaveCount(0);
@@ -103,11 +103,11 @@ test.describe('CAD Eléctrico Industrial — E2E Escritorio y Móvil', () => {
     errors.assertClean();
   });
 
-  test('Automatización y Tablero 2D: UI limpia, sin "Red OK", paleta colapsada y sin PDF duplicado', async ({ page }) => {
+  test('Automatismo y Tablero 2D: UI limpia, sin "Red OK", paleta colapsada y sin PDF duplicado', async ({ page }) => {
     const errors = await attachErrorCollectors(page);
     await page.goto('/');
 
-    await page.getByRole('button', { name: /Abrir Automatización/i }).click();
+    await page.getByRole('button', { name: /Abrir Automatismo/i }).click();
     await expect(page.getByText('Red OK')).toHaveCount(0);
     await expect(page.getByPlaceholder('Buscar símbolo...')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Buscar/i })).toBeVisible();

@@ -1,19 +1,38 @@
 {
-  "name": "ElectroCAD Studio — CAD Eléctrico y Luminotecnia",
-  "short_name": "ElectroCAD",
-  "description": "Suite profesional de ingeniería eléctrica IEC 60617, Tablero 2D 1:1, Luminotecnia 3D IRAM 2010 y Cálculo AEA 90364.",
+  "id": "/",
+  "name": "Artemis Studio — Ingeniería Eléctrica y Luminotecnia",
+  "short_name": "Artemis",
+  "description": "Suite profesional de automatismo IEC 60617, tableros 2D 1:1, luminotecnia 3D IRAM 2010 y cálculo eléctrico AEA 90364.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#0f172a",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "lang": "es-AR",
   "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

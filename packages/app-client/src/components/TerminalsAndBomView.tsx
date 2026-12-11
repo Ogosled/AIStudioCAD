@@ -106,33 +106,28 @@ export const TerminalsAndBomView: React.FC = () => {
   return (
     <div className="flex flex-col flex-1 h-full overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4 bg-slate-950 text-slate-100 select-none">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div>
-          <h2 className="text-base font-bold text-amber-400 flex items-center gap-2">
-            <Cable className="w-5 h-5" /> Plan de Borneras (X1 / X2), Tabla de Cableado e Ingeniería BOM
-          </h2>
-          <p className="text-xs text-slate-400">
-            Generación automática desde esquema ({netlist.nodes.length} símbolos, {netlist.wires.length} conductores, {(panelLayout.totalHeatDissipationW || 0).toFixed(1)} W disipación)
-          </p>
-        </div>
+        <h2 className="text-base font-bold text-amber-400 flex items-center gap-2">
+          <Cable className="w-5 h-5" /> Borneras, Cables y BOM
+        </h2>
         <div className="flex items-center gap-2">
           <button onClick={recalculatePanelLayout} className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow">
-            <RefreshCw className="w-3.5 h-3.5" /> Auto-Distribuir Tablero Ahora
+            <RefreshCw className="w-3.5 h-3.5" /> Auto-Distribuir
           </button>
           <button onClick={handleExportCsv} className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">
-            <Download className="w-3.5 h-3.5" /> Exportar Planilla (.CSV)
+            <Download className="w-3.5 h-3.5" /> Exportar CSV
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {[
-          { title: 'Regleta Borneras X1 (Potencia a Motor / Campo)', list: terminalPlan.x1, color: 'amber' },
-          { title: 'Regleta Borneras X2 (Comando / Frente Tablero)', list: terminalPlan.x2, color: 'sky' },
+          { title: 'Bornera X1 · Potencia', list: terminalPlan.x1, color: 'amber' },
+          { title: 'Bornera X2 · Comando', list: terminalPlan.x2, color: 'sky' },
         ].map((strip) => (
           <div key={strip.title} className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-2">
             <div className="text-xs font-bold uppercase text-amber-300 flex items-center justify-between">
               <span>{strip.title}</span>
-              <span className="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded">{strip.list.length} Bornes DIN</span>
+              <span className="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded">{strip.list.length} bornes</span>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               {strip.list.map((b) => (
@@ -151,7 +146,7 @@ export const TerminalsAndBomView: React.FC = () => {
       <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase text-emerald-400 flex items-center gap-1.5">
-            <ClipboardList className="w-4 h-4" /> Tabla de Conductores Punto a Punto ({wireRows.length} Cables)
+            <ClipboardList className="w-4 h-4" /> Conductores ({wireRows.length})
           </h3>
           <button
             type="button"
@@ -213,7 +208,7 @@ export const TerminalsAndBomView: React.FC = () => {
       <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase text-sky-400 flex items-center gap-1.5">
-            <Cpu className="w-4 h-4" /> Lista de Materiales del Tablero (BOM Industrial - {bomRows.length} Ítems)
+            <Cpu className="w-4 h-4" /> Materiales ({bomRows.length})
           </h3>
           <button
             type="button"

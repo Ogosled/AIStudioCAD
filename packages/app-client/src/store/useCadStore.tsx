@@ -665,7 +665,7 @@ export const CadStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     return projectStorage.serializeProject(
       projectStorage.createProjectSnapshot(
-        netlist.name || 'Proyecto CAD',
+        netlist.name || 'Proyecto Artemis',
         netlist,
         panelConfig,
         panelLayout,
@@ -748,7 +748,7 @@ export const CadStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const saveProjectToLibrary = useCallback((rawName: string): SavedProjectMeta => {
     const entry: SavedProjectMeta = {
       id: `prj_${Date.now().toString(36)}`,
-      name: (rawName || netlist.name || 'Proyecto CAD').trim(),
+      name: (rawName || netlist.name || 'Proyecto Artemis').trim(),
       updatedAt: new Date().toISOString(),
       json: exportProjectJson(),
     };

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Info,
   Plus,
   Trash2,
   Download,
@@ -28,6 +27,7 @@ import { ProtectionCoordinationChartSvg } from '../sizing/ProtectionCoordination
 import { buildLightingPanelNetlist } from '../lighting/lightingEngine';
 import { downloadCsvFile } from '../utils/csvExporter';
 import { showToast } from '../utils/toastBus';
+import { NumericStepperInput } from './NumericStepperInput';
 
 export interface ElectricalCalcAeaViewProps {
   context?: 'automation' | 'lighting' | 'standalone';
@@ -483,23 +483,17 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
             isDark ? 'border-white/[0.07]' : 'border-black/[0.05]'
           }`}
         >
-          <div>
-            <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
-              Auditoría de Circuitos
-            </h2>
-            <p className={`text-[12px] mt-0.5 ${mutedText}`}>
-              {isLightingCtx
-                ? `Verificación automática en vivo para ${lightingRooms.length} ${lightingRooms.length === 1 ? 'recinto' : 'recintos'} y alimentador general`
-                : `Verificación automática del esquema activo (${netlist.name || 'Proyecto CAD'})`}
-            </p>
-          </div>
+          <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
+            Auditoría de Circuitos
+          </h2>
 
           <label
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[12px] ${subtleSurfaceCls}`}
+            className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[40px] rounded-xl border text-[12px] ${subtleSurfaceCls}`}
           >
             <span className={mutedText}>{isLightingCtx ? 'Longitud circuito' : 'Distancia motor'}</span>
             <input
               type="number"
+              inputMode="decimal"
               min={2}
               max={300}
               value={auditLengthM}
@@ -533,11 +527,74 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
               return (
                 <div
                   key={a.tag}
-                  className={`px-5 sm:px-6 py-4 transition-colors ${
+                  className={`px-4 sm:px-6 py-4 transition-colors ${
                     isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-[#FAFBFD]'
                   }`}
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center">
+                  {/* Tarjeta móvil compacta (< md) */}
+                  <div className="md:hidden space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-[11.5px] font-semibold tabular-nums shrink-0 ${
+                              a.tag === 'ALIM'
+                                ? isDark
+                                  ? 'bg-[#0A84FF]/18 text-[#47A3FF]'
+                                  : 'bg-[#E8F2FC] text-[#0066CC]'
+                                : isDark
+                                  ? 'bg-white/[0.08] text-[#F5F5F7]'
+                                  : 'bg-[#F0F2F6] text-[#1D1D1F]'
+                            }`}
+                          >
+                            {a.tag}
+                          </span>
+                          <span className={`text-[13.5px] font-semibold tracking-[-0.01em] truncate ${primaryText}`}>
+                            {a.description}
+                          </span>
+                        </div>
+                        <div className={`mt-1 text-[11.5px] tabular-nums ${mutedText}`}>
+                          Ib {fmtEs(a.ibAmps, 1)} A · Iz {fmtEs(a.izCorrectedA, 1)} A · Ik {fmtEs(a.ikEndKa, 2)} kA
+                        </div>
+                      </div>
+                      <div className="shrink-0">{renderStatusPill(a.status === 'OK', 'Cumple', 'Revisar')}</div>
+                    </div>
+
+                    <div className={`grid grid-cols-2 gap-2 rounded-xl border p-2.5 text-[12px] ${subtleSurfaceCls}`}>
+                      <div>
+                        <div className={`text-[10.5px] ${mutedText}`}>Conductor</div>
+                        <div className={`font-medium tabular-nums ${primaryText}`}>{cableDesc}</div>
+                      </div>
+                      <div>
+                        <div className={`text-[10.5px] ${mutedText}`}>Protección</div>
+                        <div className={`font-medium tabular-nums ${primaryText}`}>{protLabel}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <span className={`text-[11px] font-medium shrink-0 ${mutedText}`}>ΔV</span>
+                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.08]' : 'bg-[#E8ECEF]'}`}>
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            a.deltaVPercent <= limitDv
+                              ? isDark
+                                ? 'bg-[#30D158]'
+                                : 'bg-[#10B981]'
+                              : isDark
+                                ? 'bg-[#FF9F0A]'
+                                : 'bg-[#D97706]'
+                          }`}
+                          style={{ width: `${dvPctFill}%` }}
+                        />
+                      </div>
+                      <span className={`text-[12.5px] font-semibold tabular-nums w-12 text-right ${primaryText}`}>
+                        {fmtEs(a.deltaVPercent, 2)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Fila de tabla escritorio (≥ md) */}
+                  <div className="hidden md:grid md:grid-cols-12 gap-4 items-center">
                     {/* Identificación del circuito */}
                     <div className="md:col-span-4 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
@@ -565,13 +622,11 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
 
                     {/* Conductor */}
                     <div className="md:col-span-2">
-                      <div className={`text-[10.5px] md:hidden ${mutedText}`}>Conductor</div>
                       <div className={`text-[13px] font-medium tabular-nums ${primaryText}`}>{cableDesc}</div>
                     </div>
 
                     {/* Protección */}
                     <div className="md:col-span-2">
-                      <div className={`text-[10.5px] md:hidden ${mutedText}`}>Protección</div>
                       <div className={`text-[13px] font-medium tabular-nums ${primaryText}`}>{protLabel}</div>
                     </div>
 
@@ -597,12 +652,12 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                     </div>
 
                     {/* Estado */}
-                    <div className="md:col-span-1 flex md:justify-end items-center gap-2">
+                    <div className="md:col-span-1 flex justify-end items-center gap-2">
                       {renderStatusPill(a.status === 'OK', 'Cumple', 'Revisar')}
                     </div>
                   </div>
 
-                  {/* Acción de ajuste automático en Automatización cuando aplica */}
+                  {/* Acción de ajuste automático en Automatismo cuando aplica */}
                   {a.protNodeId && a.recommendedInA && (a.status === 'ALERTA' || a.recommendedInA !== a.inBreakerA) && (
                     <div className="mt-3 pt-2.5 border-t border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                       <span className={`text-[11.5px] ${mutedText}`}>{a.selectivityNote}</span>
@@ -617,7 +672,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                           });
                           showToast(`Protección ${a.protectionTag} ajustada a ${a.recommendedInA}A (AEA 90364)`, 'success');
                         }}
-                        className={`${softBlueBtnCls} px-3 py-1.5 text-[11.5px]`}
+                        className={`${softBlueBtnCls} min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 text-[12px] sm:text-[11.5px] w-full sm:w-auto touch-manipulation`}
                       >
                         Aplicar ajuste AEA ({a.recommendedInA} A)
                       </button>
@@ -641,12 +696,9 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-view-enter">
       {/* Izquierda: Parámetros del Circuito */}
       <div className={`${cardCls} lg:col-span-5 p-5 sm:p-6 space-y-5`}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
-            Parámetros del Circuito
-          </h2>
-          <span className={`text-[11.5px] font-medium ${mutedText}`}>AEA 90364</span>
-        </div>
+        <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
+          Parámetros del Circuito
+        </h2>
 
         {/* Controles segmentados estilo Apple: Sistema y Conductor */}
         <div className="space-y-3.5">
@@ -738,56 +790,48 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
           </div>
         </div>
 
-        {/* Inputs numéricos principales limpios */}
-        <div className={`pt-4 border-t grid grid-cols-2 gap-3.5 ${isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'}`}>
-          <label>
-            <span className={labelTextCls}>Potencia (kW)</span>
-            <input
-              type="number"
-              step="0.5"
-              min={0.2}
-              max={250}
-              value={powerKw}
-              onChange={(e) => setPowerKw(Math.max(0.2, Number(e.target.value) || 1))}
-              className={inputCls}
-            />
-          </label>
-          <label>
-            <span className={labelTextCls}>Longitud (m)</span>
-            <input
-              type="number"
-              step="5"
-              min={1}
-              max={500}
-              value={lengthM}
-              onChange={(e) => setLengthM(Math.max(1, Number(e.target.value) || 10))}
-              className={inputCls}
-            />
-          </label>
-          <label>
-            <span className={labelTextCls}>Factor de potencia</span>
-            <input
-              type="number"
-              step="0.02"
-              min={0.5}
-              max={1}
-              value={cosPhi}
-              onChange={(e) => setCosPhi(Math.min(1, Math.max(0.5, Number(e.target.value) || 0.9)))}
-              className={inputCls}
-            />
-          </label>
-          <label>
-            <span className={labelTextCls}>Temperatura (°C)</span>
-            <input
-              type="number"
-              min={15}
-              max={60}
-              value={ambientTempC}
-              onChange={(e) => setAmbientTempC(Number(e.target.value) || 40)}
-              className={inputCls}
-            />
-          </label>
-          <label className="col-span-2">
+        {/* Inputs numéricos principales con teclado decimal móvil y botones − / + */}
+        <div className={`pt-4 border-t grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'}`}>
+          <NumericStepperInput
+            label="Potencia"
+            unit="kW"
+            min={0.2}
+            max={250}
+            step={0.5}
+            value={powerKw}
+            onChange={(next) => setPowerKw(Math.max(0.2, next))}
+            isDark={isDark}
+          />
+          <NumericStepperInput
+            label="Longitud"
+            unit="m"
+            min={1}
+            max={500}
+            step={5}
+            value={lengthM}
+            onChange={(next) => setLengthM(Math.max(1, next))}
+            isDark={isDark}
+          />
+          <NumericStepperInput
+            label="Factor de potencia (cos φ)"
+            min={0.5}
+            max={1}
+            step={0.02}
+            value={cosPhi}
+            onChange={(next) => setCosPhi(Math.min(1, Math.max(0.5, next)))}
+            isDark={isDark}
+          />
+          <NumericStepperInput
+            label="Temperatura ambiente"
+            unit="°C"
+            min={15}
+            max={60}
+            step={5}
+            value={ambientTempC}
+            onChange={(next) => setAmbientTempC(Math.min(60, Math.max(15, next)))}
+            isDark={isDark}
+          />
+          <label className="sm:col-span-2">
             <span className={labelTextCls}>Método de instalación</span>
             <select
               value={method}
@@ -810,7 +854,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
           >
             <span className="inline-flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              Parámetros avanzados (Aislación, Curva, Trafo)
+              Avanzados
             </span>
             <span className="text-[11px]">{showAdvancedCalc ? 'Ocultar' : 'Mostrar'}</span>
           </button>
@@ -844,6 +888,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                 <span className={labelTextCls}>Circuitos agrupados</span>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={9}
                   value={groupingCircuits}
@@ -855,6 +900,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                 <span className={labelTextCls}>Trafo aguas arriba (kVA)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="25"
                   min={25}
                   max={2500}
@@ -882,7 +928,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
         <div className={`${cardCls} p-5 sm:p-6 space-y-5`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
-              Resultado Normativo AEA
+              Resultado
             </h2>
             {calc.overallOk ? (
               <span
@@ -916,7 +962,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                 {fmtEs(calc.sectionMm2)} mm² {material}
               </div>
               <div className={`mt-1 text-[12.5px] ${mutedText}`}>
-                Sección Sugerida · {insulation === 'XLPE_90' ? 'IRAM 2178 XLPE' : 'IRAM NM 247-3'}
+                {insulation === 'XLPE_90' ? 'IRAM 2178 XLPE' : 'IRAM NM 247-3'}
               </div>
             </div>
 
@@ -926,7 +972,6 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                 {calc.suggestedInA}{' '}
                 <span className={`text-[20px] font-medium ${mutedText}`}>· {fmtEs(calc.minIcuKa)} kA</span>
               </div>
-              <div className={`mt-1 text-[12.5px] ${mutedText}`}>Protección térmica y magnética</div>
             </div>
           </div>
 
@@ -1063,14 +1108,9 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
             isDark ? 'border-white/[0.07]' : 'border-black/[0.05]'
           }`}
         >
-          <div>
-            <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
-              Planilla de Cargas y Equilibrio R–S–T
-            </h2>
-            <p className={`text-[12px] mt-0.5 ${mutedText}`}>
-              Distribución de fases, demanda simultánea y corrección de factor de potencia (cos φ ≥ 0,95)
-            </p>
-          </div>
+          <h2 className={`text-[16px] font-semibold tracking-[-0.015em] ${primaryText}`}>
+            Planilla de Cargas
+          </h2>
 
           <div className="flex flex-wrap items-center gap-2">
             {context === 'automation' && audits.length > 0 && (
@@ -1117,47 +1157,53 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
         </div>
 
         {scheduleSummary.items.length === 0 ? (
-          <div className={`px-6 py-10 text-center space-y-2 ${mutedText}`}>
-            <p className="text-[13.5px]">
-              Todavía no agregaste circuitos a la planilla.
-            </p>
-            <p className="text-[12px]">
-              Usa <strong className={primaryText}>Agregar a Planilla</strong> en la Calculadora Rápida
-              {isLightingCtx && lightingRooms.length > 0 ? ' o pulsa Cargar Recintos para importar la iluminación 3D.' : '.'}
-            </p>
+          <div className={`px-6 py-8 text-center text-[13px] ${mutedText}`}>
+            Sin circuitos en planilla.
           </div>
         ) : (
           <>
-            {/* Vista móvil limpia en tarjetas */}
-            <div className={`sm:hidden divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-black/[0.05]'}`}>
+            {/* Vista móvil limpia en tarjetas (< md) */}
+            <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-black/[0.05]'}`}>
               {scheduleSummary.items.map((it) => (
-                <div key={it.id} className="px-5 py-3.5 space-y-2">
+                <div key={it.id} className="px-4 py-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
+                        className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold shrink-0 ${
                           isDark ? 'bg-[#0A84FF]/15 text-[#47A3FF]' : 'bg-[#E8F2FC] text-[#0066CC]'
                         }`}
                       >
                         {it.tag}
                       </span>
-                      <span className={`text-[13px] font-medium truncate ${primaryText}`}>{it.description}</span>
+                      <span className={`text-[13px] font-semibold truncate ${primaryText}`}>{it.description}</span>
                     </div>
                     <button
                       type="button"
                       aria-label={`Quitar ${it.tag}`}
                       onClick={() => setScheduleItems((prev) => prev.filter((x) => x.id !== it.id))}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        isDark ? 'text-[#8E8E93] hover:text-[#FF453A]' : 'text-[#6E6E73] hover:text-[#DC2626]'
+                      className={`min-w-[40px] min-h-[40px] -mr-1.5 rounded-full flex items-center justify-center transition-colors touch-manipulation shrink-0 ${
+                        isDark ? 'text-[#8E8E93] active:text-[#FF453A] active:bg-white/[0.08]' : 'text-[#6E6E73] active:text-[#DC2626] active:bg-black/[0.05]'
                       }`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className={`flex items-center justify-between gap-2 text-[12px] tabular-nums ${mutedText}`}>
-                    <span>
-                      {it.powerW} W · {fmtEs(it.currentA)} A · {fmtEs(it.sectionMm2)} mm² · {it.breakerLabel}
-                    </span>
+                  <div className={`grid grid-cols-2 gap-2 rounded-xl border p-2.5 text-[12px] tabular-nums ${subtleSurfaceCls}`}>
+                    <div>
+                      <div className={`text-[10.5px] ${mutedText}`}>Potencia · Corriente</div>
+                      <div className={`font-medium ${primaryText}`}>
+                        {it.powerW} W · <span className={isDark ? 'text-[#30D158]' : 'text-[#0F8A4B]'}>{fmtEs(it.currentA)} A</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className={`text-[10.5px] ${mutedText}`}>Cable · PIA · ΔV</div>
+                      <div className={`font-medium ${primaryText}`}>
+                        {fmtEs(it.sectionMm2)} mm² · {it.breakerLabel} · {fmtEs(it.deltaVPercent, 2)}%
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
+                    <span className={mutedText}>cos φ {fmtEs(it.cosPhi, 2)}</span>
                     {it.phases === '1F' ? (
                       <select
                         aria-label={`Fase ${it.tag}`}
@@ -1168,7 +1214,7 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                             prev.map((x) => (x.id === it.id ? { ...x, phaseAssign: nextPh } : x))
                           );
                         }}
-                        className={`px-2 py-0.5 rounded-lg border text-[11.5px] font-medium ${
+                        className={`min-h-[38px] px-3 py-1 rounded-xl border text-[12px] font-medium touch-manipulation ${
                           isDark ? 'bg-[#1F1F23] border-white/[0.12] text-[#F5F5F7]' : 'bg-[#F5F6F9] border-black/[0.08] text-[#1D1D1F]'
                         }`}
                       >
@@ -1177,8 +1223,8 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
                         <option value="T">Fase T</option>
                       </select>
                     ) : (
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${isDark ? 'bg-[#0A84FF]/15 text-[#47A3FF]' : 'bg-[#E8F2FC] text-[#0066CC]'}`}>
-                        R–S–T
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${isDark ? 'bg-[#0A84FF]/15 text-[#47A3FF]' : 'bg-[#E8F2FC] text-[#0066CC]'}`}>
+                        Trifásico R–S–T
                       </span>
                     )}
                   </div>
@@ -1186,8 +1232,8 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
               ))}
             </div>
 
-            {/* Tabla desktop aireada */}
-            <div className="hidden sm:block overflow-x-auto">
+            {/* Tabla desktop aireada (≥ md) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-[13px] tabular-nums border-collapse">
                 <thead>
                   <tr
@@ -1407,18 +1453,9 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
       <div className="max-w-[1120px] mx-auto space-y-6">
         {/* Encabezado limpio estilo Apple */}
         <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className={`text-[24px] sm:text-[30px] font-semibold tracking-[-0.03em] leading-tight ${primaryText}`}>
-              Cálculo Eléctrico AEA 90364
-            </h1>
-            <p className={`text-[13.5px] leading-relaxed ${mutedText}`}>
-              {context === 'lighting'
-                ? 'Verificación Eléctrica Normativa AEA 90364 · Circuitos de iluminación y conductores IRAM NM 247-3'
-                : context === 'automation'
-                  ? 'Verificación Eléctrica Normativa AEA 90364 · Auditoría de potencia, comando y conductores IRAM NM 247-3'
-                  : 'Verificación Eléctrica Normativa AEA 90364 · Conductores IRAM NM 247-3, calibres PIA/QM, ΔV% y selectividad'}
-            </p>
-          </div>
+          <h1 className={`text-[24px] sm:text-[30px] font-semibold tracking-[-0.03em] leading-tight ${primaryText}`}>
+            Cálculo Eléctrico
+          </h1>
 
           {canGenerateHeaderPanel && (
             <button
@@ -1485,21 +1522,6 @@ export const ElectricalCalcAeaView: React.FC<ElectricalCalcAeaViewProps> = ({
           <>
             {calculatorSection}
             {scheduleSection}
-            <div
-              className={`rounded-2xl border px-4 py-3.5 flex items-start gap-3 text-[12.5px] leading-relaxed ${
-                isDark
-                  ? 'bg-[#161618] border-white/[0.08] text-[#98989D]'
-                  : 'bg-white border-black/[0.06] text-[#6E6E73]'
-              }`}
-            >
-              <Info className={`w-4 h-4 shrink-0 mt-0.5 ${isDark ? 'text-[#0A84FF]' : 'text-[#0071E3]'}`} />
-              <span>
-                Esta calculadora también funciona con{' '}
-                <strong className={primaryText}>auditoría automática en vivo</strong> dentro de{' '}
-                <strong className={primaryText}>Automatización y Tableros</strong> y{' '}
-                <strong className={primaryText}>Luminotecnia 3D</strong>.
-              </span>
-            </div>
           </>
         ) : (
           <>
