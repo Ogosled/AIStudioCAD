@@ -1,0 +1,6 @@
+{
+  "name": "ArtPhysics",
+  "description": "Plataforma interactiva de física teórica y experimental de ArtemiStudio con simuladores 3D en Three.js, ejercicios, análisis de trayectorias en foto y video y sincronización en la nube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

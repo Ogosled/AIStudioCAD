@@ -46,10 +46,16 @@ if (typeof window !== 'undefined') {
       roundRect: noop,
       fill: noop,
       stroke: noop,
+      clip: noop,
+      rect: noop,
+      drawImage: noop,
+      quadraticCurveTo: noop,
+      bezierCurveTo: noop,
       setLineDash: noop,
       fillText: noop,
       strokeText: noop,
       createLinearGradient: () => gradientMock,
+      createRadialGradient: () => gradientMock,
       measureText: (txt: string) => ({ width: (txt || '').length * 6 }),
       fillStyle: '#000',
       strokeStyle: '#000',
@@ -58,6 +64,8 @@ if (typeof window !== 'undefined') {
       textAlign: 'left',
       textBaseline: 'alphabetic',
       globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      filter: 'none',
     };
 
     HTMLCanvasElement.prototype.getContext = (() =>

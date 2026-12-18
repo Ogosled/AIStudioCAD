@@ -34,10 +34,12 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
     expect(screen.getByRole('button', { name: /Colocar Manual/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Optimizar Colocación/i })).toBeTruthy();
 
-    // Abrir Parámetros -> pestaña Lum. -> + Centro agrega 1 luminaria manual
-    const paramsBtn = screen.queryByRole('button', { name: /Parámetros/i });
-    if (paramsBtn) {
-      await user.click(paramsBtn);
+    // Abrir Parámetros solo si el inspector no está ya desplegado -> pestaña Lum. -> + Centro
+    if (!screen.queryByRole('button', { name: /Lum\./i })) {
+      const paramsBtns = screen.queryAllByRole('button', { name: /Parámetros/i });
+      if (paramsBtns.length > 0) {
+        await user.click(paramsBtns[0]);
+      }
     }
     await user.click(screen.getByRole('button', { name: /Lum\./i }));
     await user.click(screen.getByRole('button', { name: /\+ Centro/i }));
@@ -56,10 +58,10 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
     expect(screen.queryByText(/Modo Emergencia/i)).toBeNull();
 
     // Volver a Inicio -> reingresar a Luminotecnia preserva el espacio y su luminaria
-    await user.click(screen.getByTitle('Volver a la página de Inicio'));
+    await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
     await user.click(screen.getByRole('button', { name: /Abrir Luminotecnia/i }));
     expect(await screen.findByRole('button', { name: /Optimizar Colocación/i })).toBeTruthy();
-    expect(screen.queryByText('Nuevo Espacio de Iluminación')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Nuevo Recinto' })).toBeNull();
     expect(screen.getByText('1 u.')).toBeTruthy();
 
     // Optimizar Colocación calcula distribución automática (> 1 luminaria)
@@ -159,10 +161,12 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
     await user.click(screen.getByRole('button', { name: /Abrir Luminotecnia/i }));
     await user.click(await screen.findByRole('button', { name: /Crear Espacio/i }));
 
-    // Abrir Parámetros -> pestaña Recinto y verificar controles Superficies y Ambiente
-    const paramsBtn = screen.queryByRole('button', { name: /Parámetros/i });
-    if (paramsBtn) {
-      await user.click(paramsBtn);
+    // Abrir Parámetros solo si el inspector no está ya desplegado -> pestaña Recinto
+    if (!screen.queryByRole('button', { name: /^Recinto$/i })) {
+      const paramsBtns = screen.queryAllByRole('button', { name: /Parámetros/i });
+      if (paramsBtns.length > 0) {
+        await user.click(paramsBtns[0]);
+      }
     }
     await user.click(screen.getByRole('button', { name: /^Recinto$/i }));
     expect(screen.getByText('Superficies y Ambiente')).toBeTruthy();
@@ -206,7 +210,7 @@ describe('UI Luminotecnia 3D, Plano IRAM 2010 SVG y Memoria Técnica', () => {
     await user.click(screen.getByRole('tab', { name: /Calculadora Rápida/i }));
     expect(screen.getByRole('radiogroup', { name: /Sistema eléctrico/i })).toBeTruthy();
     expect(screen.getByRole('radiogroup', { name: /Material conductor/i })).toBeTruthy();
-    expect(screen.getByText('Resultado Normativo AEA')).toBeTruthy();
+    expect(screen.getByText('Resultado')).toBeTruthy();
 
     // Navegar a Planilla de Cargas y cargar los recintos de iluminación
     await user.click(screen.getByRole('tab', { name: /Planilla de Cargas/i }));

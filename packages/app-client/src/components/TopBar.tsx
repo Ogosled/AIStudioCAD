@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ChevronLeft,
+  ArrowLeft,
   Download,
   Upload,
   Save,
@@ -162,8 +163,8 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => { setMoreOpen(false); setActiveModule('home'); }}
-          title="Volver a la página de Inicio — Artemis Studio"
-          aria-label="Volver a Inicio — Artemis Studio"
+          title="Volver a la página de Inicio — ArtElectrics"
+          aria-label="Volver a Inicio — ArtElectrics"
           className={`inline-flex items-center gap-1.5 py-1.5 px-2 -ml-1.5 rounded-full text-[13px] font-medium tracking-[-0.01em] transition-colors touch-manipulation shrink-0 ${
             isDark
               ? 'text-white/85 hover:text-white hover:bg-white/[0.07]'
@@ -171,9 +172,9 @@ export const TopBar: React.FC = () => {
           }`}
         >
           <ChevronLeft className="w-3.5 h-3.5 opacity-65 shrink-0" />
-          <ArtemisLogo size={17} variant="inline" isDark={isDark} className="shrink-0" />
+          <ArtemisLogo size={22} variant="badge" isDark={isDark} className="shrink-0" />
           <span className="hidden lg:inline font-semibold tracking-[-0.02em]">
-            Artemis <span className="font-normal opacity-65">Studio</span>
+            ArtElectrics
           </span>
           <span className="lg:hidden">Inicio</span>
         </button>
@@ -400,7 +401,7 @@ export const TopBar: React.FC = () => {
                     type="button"
                     aria-label="Guardar en biblioteca"
                     onClick={() => {
-                      const saved = saveProjectToLibrary(libraryName || netlist.name || 'Proyecto Artemis');
+                      const saved = saveProjectToLibrary(libraryName || netlist.name || 'Proyecto ArtElectrics');
                       setLibraryName('');
                       showToast(`Guardado en biblioteca: ${saved.name}`, 'success');
                     }}
@@ -453,6 +454,12 @@ export const TopBar: React.FC = () => {
               </div>
 
               <div className={`my-1.5 border-t ${isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'}`} />
+              <a
+                href="/"
+                className={menuItemCls}
+              >
+                <ArrowLeft className="w-3.5 h-3.5 opacity-70" /> Portal ArtemiStudio
+              </a>
               {!isInstalled && (
                 <button
                   type="button"
@@ -460,7 +467,7 @@ export const TopBar: React.FC = () => {
                     setMoreOpen(false);
                     if (isInstallable) {
                       const ok = await install();
-                      if (ok) showToast('Artemis Studio instalada para uso sin conexión', 'success');
+                      if (ok) showToast('ArtElectrics instalada para uso sin conexión', 'success');
                     } else {
                       setInstallGuideOpen(true);
                     }

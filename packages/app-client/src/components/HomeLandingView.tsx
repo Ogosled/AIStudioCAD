@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Sun, Moon, ChevronRight, FolderOpen } from 'lucide-react';
+import { Sun, Moon, ChevronRight, ArrowLeft, FolderOpen } from 'lucide-react';
 import { useCadStore } from '../store/useCadStore';
 import { showToast } from '../utils/toastBus';
 import { ArtemisLogo } from './ArtemisLogo';
@@ -65,15 +65,29 @@ export const HomeLandingView: React.FC = () => {
               : 'bg-white/85 border-black/[0.06]'
           }`}
         >
-          <div className="max-w-[1160px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-6">
-            <span
-              className={`inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap shrink-0 ${titleCls}`}
-            >
-              <ArtemisLogo size={20} variant="inline" isDark={isDark} className="shrink-0" />
-              <span>
-                Artemis <span className="font-normal opacity-70">Studio</span>
+          <div className="max-w-[1160px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4 sm:gap-6">
+            <div className="inline-flex items-center gap-2.5 min-w-0 shrink-0">
+              <a
+                href="/"
+                title="Volver al portal ArtemiStudio"
+                aria-label="Volver al portal ArtemiStudio"
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors shrink-0 ${focusRingCls} ${
+                  isDark
+                    ? 'bg-white/[0.06] border-white/[0.10] text-white/75 hover:text-white hover:bg-white/[0.12]'
+                    : 'bg-black/[0.04] border-black/[0.06] text-[#1D1D1F]/70 hover:text-[#1D1D1F] hover:bg-black/[0.08]'
+                }`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </a>
+              <span
+                className={`inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] whitespace-nowrap shrink-0 ${titleCls}`}
+              >
+                <ArtemisLogo size={26} variant="badge" isDark={isDark} className="shrink-0" />
+                <span>
+                  ArtElectrics <span className="hidden sm:inline font-normal opacity-60 text-[13px]">· ArtemiStudio</span>
+                </span>
               </span>
-            </span>
+            </div>
 
             <nav
               aria-label="Módulos principales"

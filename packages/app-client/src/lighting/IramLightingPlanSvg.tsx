@@ -774,7 +774,7 @@ export const IramLightingPlanSvg: React.FC<IramLightingPlanSvgProps> = ({
 
         <ArtemisIramSeal x={RIGHT_X + 124} y={TITLE_Y + 148} size={30} color="#0f172a" />
         <text x={RIGHT_X + 162} y={TITLE_Y + 154} fontSize={7.2} fontWeight="bold" fill="#475569">DOCUMENTO GENERADO POR:</text>
-        <text x={RIGHT_X + 162} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">ARTEMIS STUDIO — LUMINOTECNIA 3D</text>
+        <text x={RIGHT_X + 162} y={TITLE_Y + 174} fontSize={9.5} fontWeight="bold" fill="#0f172a">ARTELECTRICS · ARTEMISTUDIO — LUMINOTECNIA 3D</text>
         <text x={RIGHT_X + 162} y={TITLE_Y + 186} fontSize={7} fill="#64748b">Unidades en metros (m) · Símbolos IRAM 2010 / IEC 60617</text>
 
         <text x={1537} y={TITLE_Y + 154} textAnchor="middle" fontSize={7.2} fontWeight="bold" fill="#475569">LÁMINA</text>

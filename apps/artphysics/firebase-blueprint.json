@@ -1,0 +1,286 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private physics student profile and real-time cloud progress summary.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "maxLength": 16
+        },
+        "completedTopics": {
+          "type": "array",
+          "description": "IDs of mastered theory modules (max 30)."
+        },
+        "exploredSimulators": {
+          "type": "array",
+          "description": "IDs of explored 3D simulators (max 10)."
+        },
+        "solvedProblemsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "themePreference",
+        "completedTopics",
+        "exploredSimulators",
+        "solvedProblemsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProblemAttempt": {
+      "title": "ProblemAttempt",
+      "description": "Student attempt and mastery state for an individual physics problem.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "problemId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "solved": {
+          "type": "boolean"
+        },
+        "attempts": {
+          "type": "number"
+        },
+        "lastAnswer": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "problemId",
+        "solved",
+        "attempts",
+        "lastAnswer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExperimentRecord": {
+      "title": "ExperimentRecord",
+      "description": "Calibrated trajectory measurements, multi-model fit, and uncertainty analysis from photo/video lab.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["photo", "video", "demo"],
+          "maxLength": 16
+        },
+        "scaleMetersPerPx": {
+          "type": "number"
+        },
+        "fps": {
+          "type": "number"
+        },
+        "pointCount": {
+          "type": "number"
+        },
+        "avgSpeed": {
+          "type": "number"
+        },
+        "maxSpeed": {
+          "type": "number"
+        },
+        "estimatedG": {
+          "type": "number"
+        },
+        "uncertaintyG": {
+          "type": "number"
+        },
+        "rSquared": {
+          "type": "number"
+        },
+        "fitModel": {
+          "type": "string",
+          "enum": ["quadratic", "linear", "sinusoidal", "exponential"],
+          "maxLength": 20
+        },
+        "axisAngleDeg": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "description": "Calibrated (t, x, y) point samples (max 120)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "mediaType",
+        "scaleMetersPerPx",
+        "fps",
+        "pointCount",
+        "avgSpeed",
+        "maxSpeed",
+        "estimatedG",
+        "rSquared",
+        "points",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SimPreset": {
+      "title": "SimPreset",
+      "description": "Saved 3D simulator parameter preset synced in real time.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "simType": {
+          "type": "string",
+          "enum": ["projectile", "pendulum", "orbit", "lorentz", "waves", "thermo", "optics"],
+          "maxLength": 20
+        },
+        "params": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "simType",
+        "params",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedSnapshot": {
+      "title": "SharedSnapshot",
+      "description": "Immutable read-only shared link snapshot of a 3D simulator setup or lab experiment.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["simulator", "experiment"],
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "kind", "title", "payloadJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private student profile and progress summary document."
+    },
+    "/users/{userId}/problemAttempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/ProblemAttempt"
+      },
+      "description": "Per-problem attempt and completion records owned by the user."
+    },
+    "/users/{userId}/experiments/{experimentId}": {
+      "schema": {
+        "$ref": "#/entities/ExperimentRecord"
+      },
+      "description": "Saved experimental video/photo trajectory analyses owned by the user."
+    },
+    "/users/{userId}/simPresets/{presetId}": {
+      "schema": {
+        "$ref": "#/entities/SimPreset"
+      },
+      "description": "Saved 3D simulator configurations owned by the user."
+    },
+    "/sharedSnapshots/{shareId}": {
+      "schema": {
+        "$ref": "#/entities/SharedSnapshot"
+      },
+      "description": "Read-only shareable snapshots addressed by unguessable ID (no listing)."
+    }
+  }
+}

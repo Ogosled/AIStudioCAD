@@ -1,0 +1,426 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints (Pillar 2: Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'themePreference',
+          'completedTopics',
+          'exploredSimulators',
+          'solvedProblemsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'themePreference',
+          'completedTopics',
+          'exploredSimulators',
+          'solvedProblemsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.themePreference is string
+        && data.themePreference.size() <= 16
+        && data.themePreference in ['auto', 'light', 'dark']
+        && data.completedTopics is list
+        && data.completedTopics.size() <= 30
+        && (data.completedTopics.size() == 0 || (data.completedTopics[0] is string && data.completedTopics[0].size() <= 64))
+        && data.exploredSimulators is list
+        && data.exploredSimulators.size() <= 10
+        && (data.exploredSimulators.size() == 0 || (data.exploredSimulators[0] is string && data.exploredSimulators[0].size() <= 32))
+        && data.solvedProblemsCount is number
+        && data.solvedProblemsCount >= 0
+        && data.solvedProblemsCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProblemAttempt(data, attemptId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'problemId',
+          'solved',
+          'attempts',
+          'lastAnswer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'problemId',
+          'solved',
+          'attempts',
+          'lastAnswer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.problemId)
+        && data.problemId.size() <= 64
+        && data.problemId == attemptId
+        && data.solved is bool
+        && data.attempts is number
+        && data.attempts >= 1
+        && data.attempts <= 1000
+        && data.lastAnswer is string
+        && data.lastAnswer.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExperimentRecord(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'mediaType',
+          'scaleMetersPerPx',
+          'fps',
+          'pointCount',
+          'avgSpeed',
+          'maxSpeed',
+          'estimatedG',
+          'rSquared',
+          'points',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'mediaType',
+          'scaleMetersPerPx',
+          'fps',
+          'pointCount',
+          'avgSpeed',
+          'maxSpeed',
+          'estimatedG',
+          'uncertaintyG',
+          'rSquared',
+          'fitModel',
+          'axisAngleDeg',
+          'points',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.mediaType is string
+        && data.mediaType.size() <= 16
+        && data.mediaType in ['photo', 'video', 'demo']
+        && data.scaleMetersPerPx is number
+        && data.scaleMetersPerPx > 0
+        && data.scaleMetersPerPx <= 100
+        && data.fps is number
+        && data.fps > 0
+        && data.fps <= 2000
+        && data.pointCount is number
+        && data.pointCount >= 0
+        && data.pointCount <= 120
+        && data.avgSpeed is number
+        && data.avgSpeed >= 0
+        && data.avgSpeed <= 100000
+        && data.maxSpeed is number
+        && data.maxSpeed >= 0
+        && data.maxSpeed <= 100000
+        && data.estimatedG is number
+        && data.estimatedG >= -1000
+        && data.estimatedG <= 1000
+        && (!('uncertaintyG' in data) || (data.uncertaintyG is number && data.uncertaintyG >= 0 && data.uncertaintyG <= 1000))
+        && data.rSquared is number
+        && data.rSquared >= 0
+        && data.rSquared <= 1.0001
+        && (!('fitModel' in data) || (data.fitModel is string && data.fitModel in ['quadratic', 'linear', 'sinusoidal', 'exponential']))
+        && (!('axisAngleDeg' in data) || (data.axisAngleDeg is number && data.axisAngleDeg >= -180 && data.axisAngleDeg <= 180))
+        && data.points is list
+        && data.points.size() <= 120
+        && (data.points.size() == 0 || data.points[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSimPreset(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'simType',
+          'params',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'simType',
+          'params',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.simType is string
+        && data.simType.size() <= 20
+        && data.simType in ['projectile', 'pendulum', 'orbit', 'lorentz', 'waves', 'thermo', 'optics']
+        && data.params is map
+        && data.params.keys().size() >= 1
+        && data.params.keys().size() <= 8
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedSnapshot(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'kind',
+          'title',
+          'payloadJson',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'kind',
+          'title',
+          'payloadJson',
+          'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.kind is string
+        && data.kind.size() <= 20
+        && data.kind in ['simulator', 'experiment']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.payloadJson is string
+        && data.payloadJson.size() >= 2
+        && data.payloadJson.size() <= 20000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /sharedSnapshots/{shareId} (Immutable Read-Only Links, No Enumeration) ---
+    match /sharedSnapshots/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(shareId)
+        && isValidSharedSnapshot(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(shareId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /users/{userId} (PII Isolated, Strictly Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update theme or profile display name
+          incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'displayName', 'updatedAt']) ||
+          // Action: Update learning progress
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedTopics', 'exploredSimulators', 'solvedProblemsCount', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/problemAttempts/{attemptId} ---
+      match /problemAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(attemptId) && userProfileExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isValidProblemAttempt(incoming(), attemptId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isValidProblemAttempt(incoming(), attemptId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().problemId == existing().problemId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (!existing().solved || incoming().solved == true)
+          && (
+            // Action: Record new attempt or solve problem
+            incoming().diff(existing()).affectedKeys().hasOnly(['solved', 'attempts', 'lastAnswer', 'updatedAt'])
+          )
+          && userProfileExists(userId);
+
+        allow delete: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && userProfileExists(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/experiments/{experimentId} ---
+      match /experiments/{experimentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(experimentId) && userProfileExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(experimentId)
+          && isValidExperimentRecord(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(experimentId)
+          && isValidExperimentRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Rename experiment
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            // Action: Update measurements and analysis
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'scaleMetersPerPx',
+              'fps',
+              'pointCount',
+              'avgSpeed',
+              'maxSpeed',
+              'estimatedG',
+              'uncertaintyG',
+              'rSquared',
+              'fitModel',
+              'axisAngleDeg',
+              'points',
+              'updatedAt'
+            ])
+          )
+          && userProfileExists(userId);
+
+        allow delete: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(experimentId)
+          && userProfileExists(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/simPresets/{presetId} ---
+      match /simPresets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(presetId) && userProfileExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isValidSimPreset(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isValidSimPreset(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().simType == existing().simType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update preset title or parameters
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'params', 'updatedAt'])
+          )
+          && userProfileExists(userId);
+
+        allow delete: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(presetId)
+          && userProfileExists(userId);
+      }
+    }
+  }
+}

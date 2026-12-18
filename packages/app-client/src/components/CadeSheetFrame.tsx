@@ -49,7 +49,7 @@ export const CadeSheetFrame: React.FC<CadeSheetFrameProps> = ({
               <span></span><span className="font-bold truncate">Fecha</span><span className="font-bold truncate">Nombre</span>
             </div>
             <div className={`grid grid-cols-[1.2fr_0.8fr_1fr] gap-1 items-center border-b ${borderCol} px-1.5 py-0.5`}>
-              <span className="font-bold truncate">Dibujado</span><span className="truncate">24/10</span><span className="truncate">Artemis Studio</span>
+              <span className="font-bold truncate">Dibujado</span><span className="truncate">24/10</span><span className="truncate">ArtElectrics</span>
             </div>
             <div className="grid grid-cols-[1.2fr_0.8fr_1fr] gap-1 items-center px-1.5 py-0.5">
               <span className="font-bold truncate">Comprob.</span><span className="truncate">IEC</span><span className="truncate">OK</span>

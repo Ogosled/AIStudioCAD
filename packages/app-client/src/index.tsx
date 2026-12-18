@@ -15,6 +15,7 @@ if (rootElement) {
 
 if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+    const baseUrl = import.meta.env.BASE_URL || '/artelectrics/';
+    navigator.serviceWorker.register(`${baseUrl}sw.js`, { scope: baseUrl, updateViaCache: 'none' }).catch(() => {});
   });
 }

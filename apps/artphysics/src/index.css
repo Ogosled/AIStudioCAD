@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Default Palette: Esmeralda Óptico (Light) */
+    --accent: #0D7A6F;
+    --accent-hover: #0A635A;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(13, 122, 111, 0.10);
+    --accent-ring: rgba(13, 122, 111, 0.34);
+  }
+
+  .dark {
+    --accent: #2DD4BF;
+    --accent-hover: #5EEAD4;
+    --accent-fg: #062825;
+    --accent-soft: rgba(45, 212, 191, 0.14);
+    --accent-ring: rgba(45, 212, 191, 0.36);
+  }
+
+  /* Palette 2: Grafito Monocromo (Editorial Monochrome) */
+  :root[data-palette='graphite'] {
+    --accent: #18181B;
+    --accent-hover: #27272A;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(24, 24, 27, 0.08);
+    --accent-ring: rgba(24, 24, 27, 0.28);
+  }
+  .dark[data-palette='graphite'] {
+    --accent: #F4F4F5;
+    --accent-hover: #FFFFFF;
+    --accent-fg: #09090B;
+    --accent-soft: rgba(244, 244, 245, 0.12);
+    --accent-ring: rgba(244, 244, 245, 0.32);
+  }
+
+  /* Palette 3: Ámbar Latón (Precision Brass & Copper) */
+  :root[data-palette='amber'] {
+    --accent: #B45309;
+    --accent-hover: #92400E;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(180, 83, 9, 0.11);
+    --accent-ring: rgba(180, 83, 9, 0.34);
+  }
+  .dark[data-palette='amber'] {
+    --accent: #F59E0B;
+    --accent-hover: #FBBF24;
+    --accent-fg: #1F1202;
+    --accent-soft: rgba(245, 158, 11, 0.15);
+    --accent-ring: rgba(245, 158, 11, 0.38);
+  }
+
+  /* Palette 4: Carmesí Láser (He-Ne Optical Crimson) */
+  :root[data-palette='crimson'] {
+    --accent: #BE123C;
+    --accent-hover: #9F1239;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(190, 18, 60, 0.10);
+    --accent-ring: rgba(190, 18, 60, 0.34);
+  }
+  .dark[data-palette='crimson'] {
+    --accent: #FB7185;
+    --accent-hover: #FDA4AF;
+    --accent-fg: #2A0610;
+    --accent-soft: rgba(251, 113, 133, 0.15);
+    --accent-ring: rgba(251, 113, 133, 0.36);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom minimalist range sliders synced to active accent */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(110, 110, 115, 0.28);
+}
+
+.dark input[type="range"]::-webkit-slider-runnable-track {
+  background: rgba(161, 161, 166, 0.32);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  margin-top: -6px;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"]:focus-visible {
+  outline: none;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

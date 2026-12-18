@@ -1,7 +1,11 @@
 node_modules/
+.netlify/
 dist/
 build/
 web-deploy/
+apps/artphysics/dist/
+apps/artphysics/dev-dist/
+apps/artphysics/node_modules/
 src-tauri/target/
 raw_symbols/
 .env
@@ -14,6 +18,3 @@ package-lock.json
 coverage/
 playwright-report/
 test-results/
-.playwright-cli/
-.aistudio/
-

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  base: '/artelectrics/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -17,7 +18,7 @@ export default defineConfig({
   },
   server: { port: 3000, host: true },
   build: {
-    outDir: '../../web-deploy',
+    outDir: '../../web-deploy/artelectrics',
     emptyOutDir: true,
     target: 'es2020',
     minify: 'esbuild',

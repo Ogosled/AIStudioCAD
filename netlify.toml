@@ -8,22 +8,28 @@
   NODE_VERSION = "22"
 
 [[redirects]]
+  from = "/artelectrics"
+  to = "/artelectrics/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/artphysics"
+  to = "/artphysics/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/artelectrics/*"
+  to = "/artelectrics/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/artphysics/*"
+  to = "/artphysics/index.html"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
-
-[[headers]]
-  for = "/sw.js"
-  [headers.values]
-    Cache-Control = "no-cache, no-store, must-revalidate"
-
-[[headers]]
-  for = "/index.html"
-  [headers.values]
-    Cache-Control = "no-cache, must-revalidate"
-
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-

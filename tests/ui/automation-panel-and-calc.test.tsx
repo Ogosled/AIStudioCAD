@@ -139,7 +139,7 @@ describe('Automatización, Store, Tablero 2D y Calculadora Eléctrica (@cad/app-
     await user.click(addSchedBtn);
     expect(screen.getByText(/Equilibrio de Fases R-S-T/i)).toBeTruthy();
     expect(screen.getByText(/Factor de Potencia & Banco Capacitores/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Generar Tablero 2D/i })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Generar Tablero 2D/i }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Exportar CSV/i })).toBeTruthy();
   });
 });

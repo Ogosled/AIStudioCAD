@@ -11,7 +11,7 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'npm --workspace=@cad/app-client run preview -- --port 4173 --strictPort',
+    command: 'node scripts/preview-suite.mjs --port 4173',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

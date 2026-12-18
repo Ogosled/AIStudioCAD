@@ -1,5 +1,13 @@
-const CACHE_NAME = 'artemis-studio-offline-v2';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/pwa-192x192.png'];
+const CACHE_NAME = 'artelectrics-offline-v3';
+const BASE = '/artelectrics/';
+const APP_SHELL = [
+  BASE,
+  `${BASE}index.html`,
+  `${BASE}manifest.webmanifest`,
+  `${BASE}favicon.png`,
+  `${BASE}apple-touch-icon.png`,
+  `${BASE}pwa-192x192.png`,
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,7 +33,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/@vite') || url.pathname.startsWith('/@react-refresh') || url.pathname.startsWith('/src/')) {
+  if (!url.pathname.startsWith(BASE)) return;
+  if (url.pathname.includes('/@vite') || url.pathname.includes('/@react-refresh') || url.pathname.includes('/src/')) {
     return;
   }
 
@@ -34,10 +43,10 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)).catch(() => {});
+          caches.open(CACHE_NAME).then((cache) => cache.put(`${BASE}index.html`, clone)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match(`${BASE}index.html`))
     );
     return;
   }

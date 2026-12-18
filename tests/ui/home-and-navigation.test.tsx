@@ -28,13 +28,13 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
 
     // Abrir Luminotecnia (lazy) -> inicia limpio con el asistente
     await user.click(screen.getByRole('button', { name: /Abrir Luminotecnia/i }));
-    expect(await screen.findByText('Nuevo Espacio de Iluminación')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Nuevo Recinto' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Crear Espacio/i })).toBeTruthy();
 
     // Volver a Inicio -> Abrir Cálculo Eléctrico (lazy)
     await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
     await user.click(screen.getByRole('button', { name: /Abrir Cálculo Eléctrico/i }));
-    expect(await screen.findByText(/Uso Circuito:/i)).toBeTruthy();
+    expect(await screen.findByText(/Parámetros del Circuito/i)).toBeTruthy();
 
     // Volver a Inicio -> Abrir Automatismo (lazy) -> confirmar ausencia de "Red OK"
     await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
@@ -49,7 +49,7 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
 
     // Navegación directa desde barra superior hacia Cálculo Eléctrico
     await user.click(screen.getByRole('button', { name: /^Cálculo Eléctrico$/i }));
-    expect(await screen.findByText(/Uso Circuito:/i)).toBeTruthy();
+    expect(await screen.findByText(/Parámetros del Circuito/i)).toBeTruthy();
 
     // Volver a Inicio y probar carga de archivo corrupto
     await user.click(screen.getByRole('button', { name: /Volver a Inicio/i }));
@@ -68,7 +68,7 @@ describe('HomeLandingView y Navegación Principal (@cad/app-client)', () => {
     expect(screen.getByText(/Instalala como programa para usarla sin conexión/i)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Cómo instalar/i }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText(/Instalar Artemis Studio/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Instalar ArtElectrics/i })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /Entendido/i }));
     expect(screen.queryByRole('dialog')).toBeNull();

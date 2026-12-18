@@ -1,14 +1,22 @@
 {
-  "name": "cad-electrico-monorepo",
+  "name": "artemistudio-monorepo",
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/portal"
   ],
   "scripts": {
-    "dev": "npm --workspace=@cad/app-client run dev",
-    "build": "npm --workspace=@cad/app-client run build",
+    "dev": "npm --workspace=@artemistudio/portal run dev",
+    "dev:electrics": "npm --workspace=@cad/app-client run dev",
+    "dev:physics": "npm --prefix apps/artphysics run dev",
+    "build": "node scripts/build-suite.mjs",
+    "build:portal": "npm --workspace=@artemistudio/portal run build",
+    "build:electrics": "npm --workspace=@cad/app-client run build",
+    "build:physics": "npm --prefix apps/artphysics run build",
+    "preview": "node scripts/preview-suite.mjs",
     "typecheck": "tsc --noEmit",
+    "typecheck:physics": "npm --prefix apps/artphysics run lint",
     "test": "vitest run",
     "test:ui": "vitest run tests/ui",
     "test:coverage": "vitest run --coverage",

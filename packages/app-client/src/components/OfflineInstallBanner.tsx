@@ -24,7 +24,7 @@ export const OfflineInstallBanner: React.FC<OfflineInstallBannerProps> = ({ isDa
     if (isInstallable) {
       const ok = await install();
       if (ok) {
-        showToast('Artemis Studio se instaló como aplicación sin conexión', 'success');
+        showToast('ArtElectrics se instaló como aplicación sin conexión', 'success');
       }
       return;
     }
@@ -129,7 +129,7 @@ export const InstallGuideModal: React.FC<InstallGuideModalProps> = ({
             <ArtemisLogo size={38} variant="badge" isDark={isDark} className="shrink-0" />
             <div>
               <h3 id="artemis-install-guide-title" className={`text-[17px] font-semibold tracking-[-0.02em] ${titleCls}`}>
-                Instalar Artemis Studio
+                Instalar ArtElectrics
               </h3>
               <p className={`text-[12.5px] ${mutedCls}`}>
                 Usala como programa sin conexión
@@ -179,7 +179,7 @@ export const InstallGuideModal: React.FC<InstallGuideModalProps> = ({
                   <span>En PC (Chrome / Edge)</span>
                 </div>
                 <p className={mutedCls}>
-                  Hacé clic en el ícono <strong className={titleCls}>Instalar</strong> en la barra de direcciones (arriba a la derecha) o desde el menú del navegador elegí <strong className={titleCls}>Instalar Artemis Studio</strong>.
+                  Hacé clic en el ícono <strong className={titleCls}>Instalar</strong> en la barra de direcciones (arriba a la derecha) o desde el menú del navegador elegí <strong className={titleCls}>Instalar ArtElectrics</strong>.
                 </p>
               </div>
               <div className={`rounded-2xl p-4 space-y-1.5 ${isDark ? 'bg-white/[0.05]' : 'bg-[#F5F5F7]'}`}>
