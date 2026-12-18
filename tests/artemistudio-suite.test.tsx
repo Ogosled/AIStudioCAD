@@ -54,17 +54,17 @@ describe('ArtemiStudio — Portal unificado, rebranding y rutas de despliegue', 
     expect(portalBackLink.getAttribute('href')).toBe('/');
   });
 
-  it('configura netlify.toml con publicación unificada en web-deploy y redirecciones por sub-ruta', () => {
+  it('configura netlify.toml con publicación unificada en web-deploy y redirecciones SPA seguras sin bucles', () => {
     const netlifyToml = fs.readFileSync(path.resolve(__dirname, '../netlify.toml'), 'utf8');
     expect(netlifyToml).toContain('publish = "web-deploy"');
-    expect(netlifyToml).toContain('from = "/artelectrics"');
-    expect(netlifyToml).toContain('to = "/artelectrics/"');
     expect(netlifyToml).toContain('from = "/artelectrics/*"');
     expect(netlifyToml).toContain('to = "/artelectrics/index.html"');
-    expect(netlifyToml).toContain('from = "/artphysics"');
-    expect(netlifyToml).toContain('to = "/artphysics/"');
     expect(netlifyToml).toContain('from = "/artphysics/*"');
     expect(netlifyToml).toContain('to = "/artphysics/index.html"');
+    expect(netlifyToml).toContain('from = "/*"');
+    expect(netlifyToml).toContain('to = "/index.html"');
+    // Evitar bucles 301 en Netlify CDN (force = true sobre /subpath coincide con /subpath/)
+    expect(netlifyToml).not.toContain('force = true');
   });
 
   it('mantiene activos los recursos de marca de Ártemis y el manifiesto de sub-ruta en las 3 aplicaciones', () => {

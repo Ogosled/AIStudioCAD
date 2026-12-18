@@ -8,18 +8,6 @@
   NODE_VERSION = "22"
 
 [[redirects]]
-  from = "/artelectrics"
-  to = "/artelectrics/"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/artphysics"
-  to = "/artphysics/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/artelectrics/*"
   to = "/artelectrics/index.html"
   status = 200
